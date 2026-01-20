@@ -1,0 +1,6 @@
+# One host per line. Comments start with '#'.
+# Examples:
+# DC01
+# WS-001.corp.local
+localhost
+
