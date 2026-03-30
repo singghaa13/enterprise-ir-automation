@@ -14,14 +14,14 @@
 param(
     [string]$ConfigPath,
 
-    [string]$HostsPath = "..\hosts.txt",
+    [string]$TargetHostsPath = "..\hosts.txt",
 
     [switch]$LocalOnly
 )
 
 Set-StrictMode -Version Latest
 
-$ErrorActionPreference = 'Stop'
+# $ErrorActionPreference = 'Stop'
 
 # Import shared libraries
 . "$PSScriptRoot\Lib\IR.Config.ps1"
@@ -61,30 +61,34 @@ Write-IRLog -Logger $logger -Level INFO -Message "IR workflow starting" -Data @{
 
 # Resolve target hosts
 if ($LocalOnly) {
-    $hosts = @($env:COMPUTERNAME)
+    $TargetHosts = @($env:COMPUTERNAME)
 } else {
     try {
         $root = Get-IRProjectRoot
-        $hostsFilePath = if ([IO.Path]::IsPathRooted($HostsPath)) { $HostsPath } else { Join-Path $root $HostsPath }
-        $hosts = Get-IRHostList -HostsPath $hostsFilePath
+        if (Split-Path $TargetHostsPath -IsAbsolute) {
+            $TargetHostsFilePath = $TargetHostsPath
+        } else {
+            $TargetHostsFilePath = Join-Path $root $TargetHostsPath
+        }
+        $TargetHosts = Get-IRHostList -HostsPath $TargetHostsFilePath
     } catch {
         Write-IRLog -Logger $logger -Level ERROR -Message "Failed to load hosts list" -Data @{ Error = $_.Exception.Message }
         exit 1
     }
 }
 
-if (-not $hosts -or $hosts.Count -eq 0) {
+if (-not $TargetHosts -or @($TargetHosts).Count -eq 0) {
     Write-IRLog -Logger $logger -Level ERROR -Message "No hosts to process"
     exit 1
 }
 
 $allFindings = New-Object System.Collections.Generic.List[object]
-$hostMetadata = @{}
+$TargetHostMetadata = @{}
 
-foreach ($host in $hosts) {
-    Write-IRLog -Logger $logger -Level INFO -Message "Processing host" -Data @{ Host = $host }
+foreach ($TargetHost in $TargetHosts) {
+    Write-IRLog -Logger $logger -Level INFO -Message "Processing host" -Data @{ Host = $TargetHost }
 
-    $isLocal = ($host -eq $env:COMPUTERNAME -or $host -eq 'localhost' -or $LocalOnly)
+    $isLocal = ($TargetHost -eq $env:COMPUTERNAME -or $TargetHost -eq 'localhost' -or $LocalOnly)
 
     $collection = $null
 
@@ -92,12 +96,12 @@ foreach ($host in $hosts) {
         try {
             $collection = Get-IRLocalCollection -Config $config -Logger $logger
         } catch {
-            Write-IRLog -Logger $logger -Level ERROR -Message "Local collection failed" -Data @{ Host = $host; Error = $_.Exception.Message }
+            Write-IRLog -Logger $logger -Level ERROR -Message "Local collection failed" -Data @{ Host = $TargetHost; Error = $_.Exception.Message }
             continue
         }
     } else {
         if (-not $config.Remote.Enabled -or -not $config.Remote.UseWinRM) {
-            Write-IRLog -Logger $logger -Level WARN -Message "Remote collection disabled in config; skipping host" -Data @{ Host = $host }
+            Write-IRLog -Logger $logger -Level WARN -Message "Remote collection disabled in config; skipping host" -Data @{ Host = $TargetHost }
             continue
         }
 
@@ -106,15 +110,20 @@ foreach ($host in $hosts) {
                 param($configData)
 
                 # Minimal inline implementation equivalent to Get-IRLocalCollection, to avoid remote file dependencies.
-                $hostName  = $env:COMPUTERNAME
+                $TargetHostName  = $env:COMPUTERNAME
                 $now       = Get-Date
                 $lookback  = $now.AddHours(-[double]$configData.Collection.SecurityLookbackHours)
                 $maxEvents = [int]$configData.Collection.MaxSecurityEvents
 
                 $systemInfo = $null
-                try {
-                    $systemInfo = Get-ComputerInfo | Select-Object CsName, OsName, OsVersion, OsBuildNumber, WindowsInstallDateFromRegistry
-                } catch { }
+                    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+                    $systemInfo = [pscustomobject]@{
+                        CsName = $os.CSName
+                        OsName = $os.Caption
+                        OsVersion = $os.Version
+                        OsBuildNumber = $os.BuildNumber
+                        WindowsInstallDateFromRegistry = $os.InstallDate
+                    }
 
                 $processes = @()
                 try {
@@ -234,7 +243,7 @@ foreach ($host in $hosts) {
                 } catch { }
 
                 return [pscustomobject]@{
-                    HostName          = $hostName
+                    HostName          = $TargetHostName
                     CollectedAt       = $now
                     SystemInfo        = $systemInfo
                     Processes         = $processes
@@ -250,11 +259,24 @@ foreach ($host in $hosts) {
             $configForRemote = $config | ConvertTo-Json -Depth 6
             $configObjRemote = $configForRemote | ConvertFrom-Json
 
-            $collection = Invoke-Command -ComputerName $host -ScriptBlock $scriptBlock -ArgumentList $configObjRemote -ErrorAction Stop
-            Write-IRLog -Logger $logger -Level INFO -Message "Remote collection successful" -Data @{ Host = $host }
+            if ($env:WINRM_USER -and $env:WINRM_PASS) {
+                # Convert explicitly to a SecureString
+                $secPass = ConvertTo-SecureString $env:WINRM_PASS -AsPlainText -Force
+                $cred = New-Object System.Management.Automation.PSCredential ($env:WINRM_USER, $secPass)
+                
+                $collection = Invoke-Command -ComputerName $TargetHost -Credential $cred -ScriptBlock $scriptBlock -ArgumentList $configObjRemote -ErrorAction Stop
+                
+                # Zero out password variables to minimize exposure duration in session memory
+                $secPass = $null
+                $cred = $null
+            } else {
+                $collection = Invoke-Command -ComputerName $TargetHost -ScriptBlock $scriptBlock -ArgumentList $configObjRemote -ErrorAction Stop
+            }
+            
+            Write-IRLog -Logger $logger -Level INFO -Message "Remote collection successful" -Data @{ Host = $TargetHost }
         } catch {
             $msg = $_.Exception.Message
-            Write-IRLog -Logger $logger -Level ERROR -Message "Remote collection failed" -Data @{ Host = $host; Error = $msg }
+            Write-IRLog -Logger $logger -Level ERROR -Message "Remote collection failed" -Data @{ Host = $TargetHost; Error = $msg }
             if (-not $config.Remote.SkipUnreachableHosts) {
                 throw
             } else {
@@ -269,7 +291,7 @@ foreach ($host in $hosts) {
 
     # Capture metadata for reporting
     try {
-        $hostMetadata[$collection.HostName] = [pscustomobject]@{
+        $TargetHostMetadata[$collection.HostName] = [pscustomobject]@{
             CollectedAt = $collection.CollectedAt
             CsName      = $collection.SystemInfo.CsName
             OsName      = $collection.SystemInfo.OsName
@@ -287,35 +309,35 @@ foreach ($host in $hosts) {
         continue
     }
 
-    $hostDirName = "{0}_{1}" -f $collection.HostName, $runTimestamp
-    $hostOutDir  = Join-Path $evidenceRoot $hostDirName
+    $TargetHostDirName = "{0}_{1}" -f $collection.HostName, $runTimestamp
+    $TargetHostOutDir  = Join-Path $evidenceRoot $TargetHostDirName
     try {
-        $hostOutDir = New-IRSafeDirectory -Path $hostOutDir
+        $TargetHostOutDir = New-IRSafeDirectory -Path $TargetHostOutDir
     } catch {
-        Write-IRLog -Logger $logger -Level ERROR -Message "Failed to create host evidence folder" -Data @{ Path = $hostOutDir; Error = $_.Exception.Message }
+        Write-IRLog -Logger $logger -Level ERROR -Message "Failed to create host evidence folder" -Data @{ Path = $TargetHostOutDir; Error = $_.Exception.Message }
         continue
     }
 
-    try { $collection.SystemInfo        | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'system_info.json') -Encoding UTF8 } catch { }
-    try { $collection.Processes         | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'processes.json') -Encoding UTF8 } catch { }
-    try { $collection.NetworkConnections| ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'network_connections.json') -Encoding UTF8 } catch { }
-    try { $collection.SecurityEvents    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'security_events.json') -Encoding UTF8 } catch { }
-    try { $collection.RegistryRunKeys   | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'registry_run_keys.json') -Encoding UTF8 } catch { }
-    try { $collection.Services          | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'services.json') -Encoding UTF8 } catch { }
-    try { $collection.ScheduledTasks    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $hostOutDir 'scheduled_tasks.json') -Encoding UTF8 } catch { }
+    try { $collection.SystemInfo        | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'system_info.json') -Encoding UTF8 } catch { }
+    try { $collection.Processes         | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'processes.json') -Encoding UTF8 } catch { }
+    try { $collection.NetworkConnections| ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'network_connections.json') -Encoding UTF8 } catch { }
+    try { $collection.SecurityEvents    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'security_events.json') -Encoding UTF8 } catch { }
+    try { $collection.RegistryRunKeys   | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'registry_run_keys.json') -Encoding UTF8 } catch { }
+    try { $collection.Services          | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'services.json') -Encoding UTF8 } catch { }
+    try { $collection.ScheduledTasks    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'scheduled_tasks.json') -Encoding UTF8 } catch { }
 
     if ($collection.Autoruns) {
         try {
-            $collection.Autoruns | Export-Csv -LiteralPath (Join-Path $hostOutDir 'autoruns.csv') -NoTypeInformation -Encoding UTF8
+            $collection.Autoruns | Export-Csv -LiteralPath (Join-Path $TargetHostOutDir 'autoruns.csv') -NoTypeInformation -Encoding UTF8
         } catch { }
     }
 
     # Run detection logic for this host
     try {
-        $hostFindings = Get-IRDetections -Collection $collection -Config $config -Logger $logger
-        foreach ($f in $hostFindings) { $allFindings.Add($f) }
+        $TargetHostFindings = Get-IRDetections -Collection $collection -Config $config -Logger $logger
+        foreach ($f in $TargetHostFindings) { $allFindings.Add($f) }
     } catch {
-        Write-IRLog -Logger $logger -Level ERROR -Message "Detection phase failed" -Data @{ Host = $host; Error = $_.Exception.Message }
+        Write-IRLog -Logger $logger -Level ERROR -Message "Detection phase failed" -Data @{ Host = $TargetHost; Error = $_.Exception.Message }
     }
 }
 
@@ -323,7 +345,7 @@ if ($allFindings.Count -eq 0) {
     Write-IRLog -Logger $logger -Level INFO -Message "No findings generated across all hosts"
 } else {
     try {
-        Write-IRReports -Findings $allFindings -Config $config -Logger $logger -HostMetadata $hostMetadata
+        Write-IRReports -Findings $allFindings -Config $config -Logger $logger -HostMetadata $TargetHostMetadata
     } catch {
         Write-IRLog -Logger $logger -Level ERROR -Message "Reporting failed" -Data @{ Error = $_.Exception.Message }
     }

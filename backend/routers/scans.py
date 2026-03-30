@@ -1,0 +1,63 @@
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from sqlalchemy.orm import Session
+from typing import List
+import models, schemas, auth
+from database import get_db
+from execution.runner import run_ir_workflow
+
+router = APIRouter(
+    prefix="/scans",
+    tags=["scans"]
+)
+
+@router.post("/", response_model=schemas.Scan)
+def trigger_scan(scan_in: schemas.ScanCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    endpoint = db.query(models.Endpoint).filter(models.Endpoint.id == scan_in.endpoint_id).first()
+    if not endpoint:
+        raise HTTPException(status_code=404, detail="Endpoint not found")
+    
+    scan = models.Scan(endpoint_id=endpoint.id, status="running")
+    db.add(scan)
+    db.commit()
+    db.refresh(scan)
+    
+    background_tasks.add_task(run_ir_workflow, scan.id, endpoint.hostname)
+    return scan
+
+@router.get("/", response_model=List[schemas.Scan])
+def list_scans(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    scans = db.query(models.Scan).offset(skip).limit(limit).all()
+    return scans
+
+@router.get("/{scan_id}", response_model=schemas.Scan)
+def get_scan(scan_id: int, db: Session = Depends(get_db)):
+    scan = db.query(models.Scan).filter(models.Scan.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return scan
+
+@router.get("/{scan_id}/findings", response_model=List[schemas.Finding])
+def get_scan_findings(scan_id: int, db: Session = Depends(get_db)):
+    findings = db.query(models.Finding).filter(models.Finding.scan_id == scan_id).all()
+    return findings
+
+@router.get("/{scan_id}/log")
+def get_scan_log(scan_id: int, db: Session = Depends(get_db)):
+    import os
+    from fastapi.responses import PlainTextResponse
+    
+    # Verify scan exists for security
+    scan = db.query(models.Scan).filter(models.Scan.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found")
+        
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    log_path = os.path.join(project_root, f"scan_{scan_id}_output.log")
+    
+    if not os.path.exists(log_path):
+        raise HTTPException(status_code=404, detail="Log file for this scan does not exist or has been deleted.")
+        
+    with open(log_path, "r") as f:
+        content = f.read()
+        
+    return PlainTextResponse(content)

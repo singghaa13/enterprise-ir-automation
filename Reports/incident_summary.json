@@ -1,309 +1,323 @@
 {
-  "Hostname": "VICTUS_20260120_194140",
-  "GeneratedAt": "2026-01-20 19:54:12",
-  "SuspiciousProcesses": [],
-  "ExternalConnections": [
+  "GeneratedAt": "2026-03-30 02:52:12",
+  "TotalFindings": 78,
+  "SuspiciousProcesses": [
     {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
+      "Title": "Suspicious parent-child process chain: explorer.exe -> powershell.exe",
+      "Severity": "Medium"
     },
     {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
+      "Title": "Suspicious or unsigned binary: WhatsApp.Root.exe",
+      "Severity": "High"
     },
     {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 100,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 8,
-      "RemotePort": 443,
-      "RemoteAddress": "64:ff9b::22dd:f8c9"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2606:4700:90c1:d8b7:9a59:510:ccf5:ac50"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "64:ff9b::226b:f35d"
-    },
-    {
-      "State": 5,
-      "RemotePort": 80,
-      "RemoteAddress": "2405:200:1630:1600::b855:dc57"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2606:4700:90c3:c0c9:e8a6:523:1768:85e2"
-    },
-    {
-      "State": 5,
-      "RemotePort": 80,
-      "RemoteAddress": "2405:200:1630:1600::b855:dc48"
-    },
-    {
-      "State": 5,
-      "RemotePort": 80,
-      "RemoteAddress": "2600:140f:dc00:1a9::21cc"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2603:1040:a06:6::"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2603:1040:a06:6::"
-    },
-    {
-      "State": 8,
-      "RemotePort": 443,
-      "RemoteAddress": "2404:6800:4002:828::200a"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 5,
-      "RemotePort": 5228,
-      "RemoteAddress": "2404:6800:4003:c00::bc"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2404:6800:4002:81b::200a"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2603:1040:5:3::a"
-    },
-    {
-      "State": 8,
-      "RemotePort": 443,
-      "RemoteAddress": "2404:6800:4002:81b::200a"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2606:4700:90c1:d8b7:9a59:510:ccf5:ac50"
-    },
-    {
-      "State": 8,
-      "RemotePort": 443,
-      "RemoteAddress": "2001:4860:4802:36::223"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2603:1063:10::a3"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "2603:1063:10::a0"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 2,
-      "RemotePort": 0,
-      "RemoteAddress": "::"
-    },
-    {
-      "State": 5,
-      "RemotePort": 51247,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 51248,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "49.13.208.86"
-    },
-    {
-      "State": 5,
-      "RemotePort": 49671,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 49672,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 23532,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 23533,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 23530,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 23531,
-      "RemoteAddress": "127.0.0.1"
-    },
-    {
-      "State": 5,
-      "RemotePort": 443,
-      "RemoteAddress": "20.37.198.118"
+      "Title": "Suspicious or unsigned binary: WidgetService.exe",
+      "Severity": "High"
     }
   ],
-  "PersistenceFindings": [],
-  "SecurityEvents": []
+  "ExternalConnections": [],
+  "PersistenceFindings": [
+    {
+      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> OneDrive",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> Teams",
+      "Severity": "High"
+    },
+    {
+      "Title": "Auto-start service from non-standard path: MDCoreSvc",
+      "Severity": "Medium"
+    },
+    {
+      "Title": "Auto-start service from non-standard path: WinDefend",
+      "Severity": "Medium"
+    },
+    {
+      "Title": "Suspicious scheduled task: \\OneDrive Startup Task-S-1-5-21-4133818485-927980443-1927676566-1001",
+      "Severity": "Medium"
+    }
+  ],
+  "SecurityEvents": [
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    },
+    {
+      "Title": "Privilege-related security event 4672",
+      "Severity": "High"
+    }
+  ]
 }

@@ -1,3 +1,6 @@
 CollectedData/
 Logs/
 *.log
+Reports/
+Screenshots/
+*.txt

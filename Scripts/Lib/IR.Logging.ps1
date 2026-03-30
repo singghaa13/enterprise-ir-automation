@@ -51,11 +51,16 @@ function Write-IRLog {
 
     if ($Logger.VerboseToHost) {
         $prefix = "[$ts][$Level]"
+        $hostMessage = $Message
+        if ($Data) {
+            try { $hostMessage += " | " + ($Data | ConvertTo-Json -Compress) } catch { }
+        }
+        
         switch ($Level) {
-            'ERROR' { Write-Host "$prefix $Message" -ForegroundColor Red }
-            'WARN'  { Write-Host "$prefix $Message" -ForegroundColor Yellow }
-            'DEBUG' { Write-Verbose "$prefix $Message" }
-            default { Write-Host "$prefix $Message" }
+            'ERROR' { Write-Host "$prefix $hostMessage" -ForegroundColor Red }
+            'WARN'  { Write-Host "$prefix $hostMessage" -ForegroundColor Yellow }
+            'DEBUG' { Write-Verbose "$prefix $hostMessage" }
+            default { Write-Host "$prefix $hostMessage" }
         }
     }
 }

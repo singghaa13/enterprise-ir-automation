@@ -40,7 +40,7 @@ function Get-IRDetections {
     )
 
     $findings = New-Object System.Collections.Generic.List[object]
-    $host = $Collection.HostName
+    $targetHost = $Collection.HostName
 
     # 1. Privilege escalation attempts via security events
     if ($Collection.SecurityEvents) {
@@ -52,7 +52,7 @@ function Get-IRDetections {
                 $techName = 'Exploitation for Privilege Escalation'
                 $tactic = 'Privilege Escalation'
 
-                $findings.Add((New-IRFinding -HostName $host -Category 'PrivilegeEscalation' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'PrivilegeEscalation' `
                     -Title "Privilege-related security event $($e.Id)" -Severity $sev `
                     -TechniqueId $techId -TechniqueName $techName -Tactic $tactic `
                     -Description "Security event $($e.Id) observed at $($e.TimeCreated)." `
@@ -96,7 +96,7 @@ function Get-IRDetections {
                     $techName = $rule.TechniqueName
                     $tactic = 'Execution'
 
-                    $findings.Add((New-IRFinding -HostName $host -Category 'ProcessTree' `
+                    $findings.Add((New-IRFinding -HostName $targetHost -Category 'ProcessTree' `
                         -Title "Suspicious parent-child process chain: $($parent.Name) -> $($p.Name)" `
                         -Severity $severity -TechniqueId $techId -TechniqueName $techName -Tactic $tactic `
                         -Description "Process $($parent.Name) (PID $($parent.ProcessId)) spawned $($p.Name) (PID $($p.ProcessId)), which is unusual for this parent process." `
@@ -136,7 +136,7 @@ function Get-IRDetections {
             }
 
             if ($suspect) {
-                $findings.Add((New-IRFinding -HostName $host -Category 'BinarySigning' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'BinarySigning' `
                     -Title "Suspicious or unsigned binary: $($p.Name)" `
                     -Severity $severity -TechniqueId 'T1055' -TechniqueName 'Process Injection (potential unsigned payload)' `
                     -Tactic 'Defense Evasion' `
@@ -178,8 +178,8 @@ function Get-IRDetections {
             if ($isSuspiciousPort -and -not $isKnownGoodPort) {
                 $severity = if ($port -in 4444, 1337, 31337) { 'High' } else { 'Medium' }
 
-                $findings.Add((New-IRFinding -HostName $host -Category 'Network' `
-                    -Title "Suspicious outbound connection to $remote:$port" `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'Network' `
+                    -Title "Suspicious outbound connection to ${remote}:${port}" `
                     -Severity $severity -TechniqueId 'T1071' -TechniqueName 'Application Layer Protocol' `
                     -Tactic 'Command and Control' `
                     -Description "Outbound TCP connection to $remote on port $port in state $($n.State) may represent C2 or tunneling traffic." `
@@ -202,7 +202,7 @@ function Get-IRDetections {
         foreach ($a in $Collection.Autoruns) {
             $img = $a.ImagePath
             if ($img -and ($img -match '(?i)\\AppData\\|\\Temp\\|\\Users\\.*\\Downloads\\')) {
-                $findings.Add((New-IRFinding -HostName $host -Category 'Persistence' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'Persistence' `
                     -Title "Suspicious autorun entry $($a.Entry)" `
                     -Severity 'High' -TechniqueId 'T1060' -TechniqueName 'Registry Run Keys / Startup Folder' `
                     -Tactic 'Persistence' `
@@ -221,7 +221,7 @@ function Get-IRDetections {
     if ($Collection.RegistryRunKeys) {
         foreach ($rk in $Collection.RegistryRunKeys) {
             if ($rk.Command -and ($rk.Command -match '(?i)\\AppData\\|\\Temp\\|\\Users\\.*\\Downloads\\')) {
-                $findings.Add((New-IRFinding -HostName $host -Category 'Persistence' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'Persistence' `
                     -Title "Suspicious Run key: $($rk.Hive) -> $($rk.Name)" `
                     -Severity 'High' -TechniqueId 'T1060' -TechniqueName 'Registry Run Keys / Startup Folder' `
                     -Tactic 'Persistence' `
@@ -246,7 +246,7 @@ function Get-IRDetections {
             $isSystemPath = $path -match '(?i)\\Windows\\System32\\|\\Program Files( \(x86\))?\\'
 
             if ($isAuto -and -not $isSystemPath) {
-                $findings.Add((New-IRFinding -HostName $host -Category 'Persistence' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'Persistence' `
                     -Title "Auto-start service from non-standard path: $($s.Name)" `
                     -Severity 'Medium' -TechniqueId 'T1543.003' -TechniqueName 'Create or Modify System Process: Windows Service' `
                     -Tactic 'Persistence' `
@@ -268,7 +268,7 @@ function Get-IRDetections {
             $acts = $t.Actions
             if (-not $acts) { continue }
             if ($acts -match '(?i)\\AppData\\|\\Temp\\|\\.ps1\b|\\.vbs\b|\\.js\b') {
-                $findings.Add((New-IRFinding -HostName $host -Category 'Persistence' `
+                $findings.Add((New-IRFinding -HostName $targetHost -Category 'Persistence' `
                     -Title "Suspicious scheduled task: $($t.TaskPath)$($t.TaskName)" `
                     -Severity 'Medium' -TechniqueId 'T1053.005' -TechniqueName 'Scheduled Task' `
                     -Tactic 'Persistence' `
@@ -286,7 +286,7 @@ function Get-IRDetections {
         }
     }
 
-    Write-IRLog -Logger $Logger -Level INFO -Message "Detections generated for host" -Data @{ Host = $host; FindingCount = $findings.Count }
+    Write-IRLog -Logger $Logger -Level INFO -Message "Detections generated for host" -Data @{ Host = $targetHost; FindingCount = $findings.Count }
 
     return $findings
 }

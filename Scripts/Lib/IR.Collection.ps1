@@ -21,8 +21,14 @@ function Get-IRLocalCollection {
 
     # 1. System information
     try {
-        $systemInfo = Get-ComputerInfo |
-            Select-Object CsName, OsName, OsVersion, OsBuildNumber, WindowsInstallDateFromRegistry
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+        $systemInfo = [pscustomobject]@{
+            CsName = $os.CSName
+            OsName = $os.Caption
+            OsVersion = $os.Version
+            OsBuildNumber = $os.BuildNumber
+            WindowsInstallDateFromRegistry = $os.InstallDate
+        }
     } catch {
         Write-IRLog -Logger $Logger -Level ERROR -Message "Failed to collect system information" -Data @{ Error = $_.Exception.Message }
         $systemInfo = $null
