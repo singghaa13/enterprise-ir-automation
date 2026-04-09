@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { ShieldAlert } from 'lucide-react';
 
 interface Finding {
   id: number;
@@ -48,54 +49,58 @@ export default function FindingsPage() {
 
   return (
     <div className="space-y-8 h-[calc(100vh-8rem)]">
-      <div className="bg-gray-900 border border-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col h-full">
-        <div className="px-6 py-5 border-b border-gray-800 flex justify-between items-center bg-gray-900">
-          <h3 className="text-base font-semibold leading-6 text-white">Aggregated Security Findings</h3>
-          <span className="inline-flex items-center rounded-md bg-indigo-400/10 px-2 py-1 text-xs font-medium text-indigo-400 ring-1 ring-inset ring-indigo-400/30">
-            {findings.length} Total Findings
+      <div className="bg-surface-base border border-surface-light overflow-hidden flex flex-col h-full shadow-[0_0_32px_rgba(0,0,0,0.5)]">
+        <div className="px-6 py-5 border-b border-surface-light flex justify-between items-center bg-surface-base relative">
+          <div className="absolute top-0 left-0 w-full h-1 bg-[#ffb4ab]" />
+          <h3 className="text-xs font-black uppercase tracking-[0.1em] text-[#e0e3e5] flex items-center gap-2 mt-2">
+            <ShieldAlert size={16} className="text-[#ffb4ab]" />
+            Aggregated Threat Analysis
+          </h3>
+          <span className="inline-flex items-center bg-cyberblue/10 px-3 py-1 font-mono text-[10px] font-bold text-cyberblue border border-cyberblue/30 uppercase tracking-[0.1em] mt-2">
+            {findings.length} Anomalies Logged
           </span>
         </div>
-        <div className="overflow-y-auto flex-1 bg-gray-900">
-          <table className="min-w-full divide-y divide-gray-800">
-            <thead className="bg-gray-900/50 sticky top-0 z-10 backdrop-blur border-b border-gray-800">
+        <div className="overflow-y-auto flex-1 bg-background-hud">
+          <table className="min-w-full divide-y divide-surface-light">
+            <thead className="bg-surface-low sticky top-0 z-10 border-b border-surface-light">
               <tr>
-                <th className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-300">Severity</th>
-                <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-300">Title & Description</th>
-                <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-300">MITRE ATT&CK</th>
-                <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-300">Category</th>
+                <th className="py-4 pl-6 pr-3 text-left text-[10px] font-bold uppercase tracking-[0.15em] text-[#bac9cc]">Severity</th>
+                <th className="px-3 py-4 text-left text-[10px] font-bold uppercase tracking-[0.15em] text-[#bac9cc]">Title & Parameters</th>
+                <th className="px-3 py-4 text-left text-[10px] font-bold uppercase tracking-[0.15em] text-[#bac9cc]">Att&ck Vector</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.15em] text-[#bac9cc]">Domain</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-800 bg-gray-900">
+            <tbody className="divide-y divide-surface-light/50 bg-background-hud">
               {loading ? (
-                <tr><td colSpan={4} className="p-8 text-center text-gray-400 font-medium">Loading findings...</td></tr>
+                <tr><td colSpan={4} className="p-8 text-center font-mono text-xs text-[#bac9cc] uppercase tracking-widest">Scanning databases...</td></tr>
               ) : findings.length === 0 ? (
-                <tr><td colSpan={4} className="p-8 text-center text-gray-400 font-medium">No findings. Systems are secure.</td></tr>
+                <tr><td colSpan={4} className="p-8 text-center font-mono text-xs text-cyberblue uppercase tracking-widest">No critical anomalies detected.</td></tr>
               ) : (
                 findings.map((f, idx) => (
-                  <tr key={idx} className="hover:bg-gray-800/50 transition-colors">
-                    <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium">
-                      <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
-                        f.severity === 'Critical' ? 'bg-red-500/10 text-red-500 ring-red-500/20' :
-                        f.severity === 'High' ? 'bg-orange-500/10 text-orange-500 ring-orange-500/20' :
-                        f.severity === 'Medium' ? 'bg-yellow-400/10 text-yellow-500 ring-yellow-400/20' :
-                        'bg-slate-400/10 text-slate-400 ring-slate-400/20'
+                  <tr key={idx} className="hover:bg-surface-low transition-colors group">
+                    <td className="whitespace-nowrap py-5 pl-6 pr-3 text-sm font-medium">
+                      <span className={`inline-flex items-center px-3 py-1 text-[10px] font-bold uppercase tracking-widest border ${
+                        f.severity === 'Critical' ? 'bg-[#93000a]/20 text-[#ffb4ab] border-[#ffb4ab]/15' :
+                        f.severity === 'High' ? 'bg-orange-900/20 text-orange-400 border-orange-400/15' :
+                        f.severity === 'Medium' ? 'bg-yellow-900/20 text-yellow-500 border-yellow-500/15' :
+                        'bg-surface-light/20 text-[#bac9cc] border-[#bac9cc]/15'
                       }`}>
                         {f.severity}
                       </span>
                     </td>
-                    <td className="px-3 py-4 text-sm text-gray-300 max-w-sm lg:max-w-lg">
-                      <div className="font-medium text-white mb-1">{f.title}</div>
-                      <div className="text-xs text-gray-500 line-clamp-2" title={f.description}>{f.description}</div>
+                    <td className="px-3 py-5 text-sm text-[#e0e3e5] max-w-sm lg:max-w-lg">
+                      <div className="font-bold mb-1 text-sm tracking-tight">{f.title}</div>
+                      <div className="text-[11px] text-[#bac9cc] line-clamp-2 leading-relaxed" title={f.description}>{f.description}</div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-300">
+                    <td className="whitespace-nowrap px-3 py-5 text-sm text-[#e0e3e5]">
                       {f.technique_id && (
                         <div className="flex flex-col gap-1">
-                          <span className="font-mono text-indigo-400 font-semibold">{f.technique_id}</span>
-                          <span className="text-gray-500 text-xs">{f.tactic}</span>
+                          <span className="font-mono text-cyberblue font-bold text-xs">{f.technique_id}</span>
+                          <span className="text-[#849396] text-[10px] uppercase font-bold tracking-widest">{f.tactic}</span>
                         </div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-400 font-medium">{f.category}</td>
+                    <td className="whitespace-nowrap px-6 py-5 text-[11px] text-[#bac9cc] font-bold uppercase tracking-widest">{f.category}</td>
                   </tr>
                 ))
               )}

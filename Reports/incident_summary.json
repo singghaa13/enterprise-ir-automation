@@ -1,28 +1,188 @@
 {
-  "GeneratedAt": "2026-03-30 02:52:12",
-  "TotalFindings": 78,
+  "GeneratedAt": "2026-04-09 23:36:59",
+  "TotalFindings": 50,
   "SuspiciousProcesses": [
     {
-      "Title": "Suspicious parent-child process chain: explorer.exe -> powershell.exe",
-      "Severity": "Medium"
+      "Title": "Suspicious or unsigned binary: WidgetService.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: MicrosoftStartFeedProvider.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: language_server_windows_x64.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: ChatGPT.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: ChatGPT.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: ChatGPT.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: ChatGPT.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: ChatGPT.exe",
+      "Severity": "High"
     },
     {
       "Title": "Suspicious or unsigned binary: WhatsApp.Root.exe",
       "Severity": "High"
     },
     {
-      "Title": "Suspicious or unsigned binary: WidgetService.exe",
+      "Title": "Suspicious or unsigned binary: AntigravitySetup-stable-62335c71d47037adf0a8de54e250bb8ea6016b15.tmp",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: Antigravity.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: pyrefly.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: uvicorn.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: conhost.exe",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious or unsigned binary: uvicorn.exe",
       "Severity": "High"
     }
   ],
   "ExternalConnections": [],
   "PersistenceFindings": [
     {
-      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> OneDrive",
+      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> Figma Agent",
       "Severity": "High"
     },
     {
       "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> Teams",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> Medal",
+      "Severity": "High"
+    },
+    {
+      "Title": "Suspicious Run key: HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -> Claude",
       "Severity": "High"
     },
     {
@@ -34,290 +194,17 @@
       "Severity": "Medium"
     },
     {
-      "Title": "Suspicious scheduled task: \\OneDrive Startup Task-S-1-5-21-4133818485-927980443-1927676566-1001",
+      "Title": "Auto-start service from non-standard path: XTU3SERVICE",
+      "Severity": "Medium"
+    },
+    {
+      "Title": "Suspicious scheduled task: \\Opera scheduled assistant Autoupdate 1726052995",
+      "Severity": "Medium"
+    },
+    {
+      "Title": "Suspicious scheduled task: \\Opera scheduled Autoupdate 1726052989",
       "Severity": "Medium"
     }
   ],
-  "SecurityEvents": [
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    },
-    {
-      "Title": "Privilege-related security event 4672",
-      "Severity": "High"
-    }
-  ]
+  "SecurityEvents": []
 }

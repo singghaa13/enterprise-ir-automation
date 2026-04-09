@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { Shield, Plus, Command, Server, ShieldAlert } from 'lucide-react';
 
 interface Endpoint {
   id: number;
@@ -93,119 +94,185 @@ export default function EndpointsPage() {
     }
   };
 
+  const handleGlobalScan = async () => {
+    if (!token) return;
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/scans/global`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      alert('Global override scan initiated successfully!');
+      fetchData();
+    } else {
+      alert('Failed to initiate global scan');
+    }
+  };
+
   return (
-    <div className="space-y-8">
-      {/* Add Endpoint Form */}
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-lg">
-        <h3 className="text-lg font-medium text-white mb-4">Add Target Endpoint</h3>
-        <form onSubmit={handleAdd} className="flex flex-col gap-4 max-w-2xl">
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-400 mb-1">Hostname (Required)</label>
-              <input 
-                required
-                value={newHost}
-                onChange={(e) => setNewHost(e.target.value)}
-                className="block w-full rounded-md border-0 bg-gray-800 py-2 px-3 text-white ring-1 ring-inset ring-gray-700 focus:ring-2 focus:ring-indigo-500 sm:text-sm" 
-                placeholder="e.g. WORKSTATION-01" 
-              />
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-400 mb-1">IP Address (Optional)</label>
-              <input 
-                value={newIp}
-                onChange={(e) => setNewIp(e.target.value)}
-                className="block w-full rounded-md border-0 bg-gray-800 py-2 px-3 text-white ring-1 ring-inset ring-gray-700 focus:ring-2 focus:ring-indigo-500 sm:text-sm" 
-                placeholder="192.168.1.100" 
-              />
-            </div>
-          </div>
-          <div className="flex gap-4 items-end">
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-400 mb-1">Username (Optional)</label>
-              <input 
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                className="block w-full rounded-md border-0 bg-gray-800 py-2 px-3 text-white ring-1 ring-inset ring-gray-700 focus:ring-2 focus:ring-indigo-500 sm:text-sm" 
-                placeholder="Administrator" 
-              />
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-400 mb-1">Password (Optional)</label>
-              <input 
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                type="password"
-                className="block w-full rounded-md border-0 bg-gray-800 py-2 px-3 text-white ring-1 ring-inset ring-gray-700 focus:ring-2 focus:ring-indigo-500 sm:text-sm" 
-                placeholder="••••••••" 
-              />
-            </div>
-            <button type="submit" className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-md text-sm font-semibold transition-colors">
-              Add Endpoint
-            </button>
-          </div>
-        </form>
+    <div className="space-y-8 min-h-full font-sans tracking-tight text-[#e0e3e5]">
+      <div className="flex justify-between items-end border-b-2 border-surface-light pb-4 mt-6">
+        <div>
+          <h1 className="text-3xl font-black uppercase tracking-widest text-[#e0e3e5] font-mono">ENDPOINT_SECURITY_MONITOR</h1>
+          <p className="text-xs text-cyberblue uppercase tracking-[0.2em] mt-2">
+            {endpoints.length === 0 ? "00" : (endpoints.length < 10 ? `0${endpoints.length}` : endpoints.length)} ACTIVE NODES DETECTED
+          </p>
+        </div>
       </div>
 
-      {/* Endpoints Table */}
-      <div className="bg-gray-900 border border-gray-800 rounded-xl shadow-lg overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-800">
-          <thead className="bg-gray-900/50">
-            <tr>
-              <th className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-white">Hostname</th>
-              <th className="px-3 py-3.5 text-left text-sm font-semibold text-white">IP Address</th>
-              <th className="px-3 py-3.5 text-left text-sm font-semibold text-white">Latest Scan Status</th>
-              <th className="relative py-3.5 pl-3 pr-4 sm:pr-6">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-800 bg-gray-900">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        {/* Network Registry List */}
+        <div className="lg:col-span-3 space-y-4">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-[#bac9cc] flex items-center gap-2">
+              <Server size={16} className="text-cyberblue" />
+              Connected Nodes
+            </h2>
+          </div>
+          
+          <div className="bg-surface-base border border-surface-light shadow-[0_0_32px_rgba(0,0,0,0.5)]">
             {loading ? (
-              <tr><td colSpan={4} className="p-4 text-center text-gray-400">Loading endpoints...</td></tr>
+              <div className="p-8 text-center font-mono text-xs text-[#bac9cc] uppercase tracking-widest">Scanning network...</div>
             ) : endpoints.length === 0 ? (
-              <tr><td colSpan={4} className="p-4 text-center text-gray-400">No endpoints registered.</td></tr>
+              <div className="p-8 text-center font-mono text-xs text-cyberblue uppercase tracking-widest">No active hosts in registry.</div>
             ) : (
-              endpoints.map((ep) => {
-                const epScans = scans.filter(s => s.endpoint_id === ep.id).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-                const latestScan = epScans[0];
-                return (
-                  <tr key={ep.id}>
-                    <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-white">{ep.hostname}</td>
-                    <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-300">{ep.ip_address || 'N/A'}</td>
-                    <td className="whitespace-nowrap px-3 py-4 text-sm">
-                      {latestScan ? (
-                        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                          latestScan.status === 'completed' ? 'bg-green-400/10 text-green-400 ring-green-400/20' :
-                          latestScan.status === 'running' ? 'bg-yellow-400/10 text-yellow-500 ring-yellow-400/20' :
-                          'bg-red-400/10 text-red-400 ring-red-400/20'
-                        }`}>
-                          {latestScan.status}
-                        </span>
-                      ) : (
-                        <span className="text-gray-500">No scans</span>
-                      )}
-                    </td>
-                    <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6 space-x-3">
-                      {latestScan && (
-                        <a 
-                          href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/scans/${latestScan.id}/log`} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-gray-400 hover:text-gray-300"
-                        >
-                          View Log
-                        </a>
-                      )}
-                      <button onClick={() => handleScan(ep.id)} className="text-indigo-400 hover:text-indigo-300">Run Scan</button>
-                      <button onClick={() => handleDelete(ep.id)} className="text-red-400 hover:text-red-300">Delete</button>
-                    </td>
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead className="text-[10px] text-[#bac9cc] uppercase tracking-[0.15em] bg-background-hud border-b border-surface-light">
+                  <tr>
+                    <th className="px-6 py-4 font-bold">Hostname</th>
+                    <th className="px-6 py-4 font-bold">IP Address</th>
+                    <th className="px-6 py-4 font-bold">Scan Status</th>
+                    <th className="px-6 py-4 font-bold text-right">Target Action</th>
                   </tr>
-                );
-              })
+                </thead>
+                <tbody className="divide-y divide-surface-light/50 font-mono text-xs bg-surface-base">
+                  {endpoints.map((ep) => {
+                    const epScans = scans.filter(s => s.endpoint_id === ep.id).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+                    const latestScan = epScans[0];
+                    return (
+                    <tr key={ep.id} className="hover:bg-surface-low transition-colors group">
+                      <td className="px-6 py-4 font-bold text-[#e0e3e5] flex items-center gap-3">
+                        <div className={`w-1.5 h-1.5 rounded-full ${latestScan?.status === 'running' ? 'bg-[#ffb4ab] animate-pulse' : 'bg-cyberblue'}`}></div>
+                        {ep.hostname || 'UNKNOWN_HOST'}
+                      </td>
+                      <td className="px-6 py-4 text-[#bac9cc]">{ep.ip_address || 'N/A'}</td>
+                      <td className="px-6 py-4">
+                        {latestScan ? (
+                          <span className={`inline-flex items-center px-3 py-1 text-[10px] font-bold uppercase tracking-widest border ${
+                            latestScan.status === 'completed' ? 'bg-[#00363d] text-cyberblue border-cyberblue/30' :
+                            latestScan.status === 'running' ? 'bg-[#93000a]/20 text-yellow-500 border-yellow-500/30 animate-pulse' :
+                            'bg-[#93000a]/20 text-[#ffb4ab] border-[#ffb4ab]/30'
+                          }`}>
+                            {latestScan.status}
+                          </span>
+                        ) : (
+                          <span className="text-[#849396] text-[10px] uppercase font-bold tracking-widest">NO SCANS</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right space-x-3">
+                        {latestScan && (
+                           <a 
+                             href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/scans/${latestScan.id}/log`} 
+                             target="_blank" 
+                             rel="noopener noreferrer"
+                             className="text-[10px] font-bold uppercase tracking-widest text-[#bac9cc] hover:text-[#e0e3e5] transition-colors"
+                           >
+                             View Log
+                           </a>
+                        )}
+                        <button onClick={() => handleScan(ep.id)} className="text-[10px] font-bold uppercase tracking-widest text-cyberblue border border-cyberblue/40 px-3 py-2 hover:bg-cyberblue hover:text-[#00363d] transition-colors">
+                          Trigger Scan
+                        </button>
+                        <button onClick={() => handleDelete(ep.id)} className="text-[10px] font-bold uppercase tracking-widest text-[#ffdad6] border border-[#93000a] px-3 py-2 hover:bg-[#93000a] transition-colors">
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
-          </tbody>
-        </table>
+          </div>
+        </div>
+
+        {/* Secure Configuration Sidebar */}
+        <div className="space-y-6">
+          <div className="bg-surface-base border border-surface-light p-6 relative overflow-hidden shadow-[0_0_32px_rgba(0,0,0,0.5)]">
+            <div className="absolute top-0 left-0 w-full h-1 bg-cyberblue shadow-[0_0_8px_rgba(0,229,255,0.5)]" />
+            
+            <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-[#bac9cc] flex items-center gap-2 mb-6 mt-2">
+              <Shield size={16} className="text-cyberblue" />
+              Target Registration
+            </h2>
+
+            <form className="space-y-5" onSubmit={handleAdd}>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#bac9cc] mb-2">Target Hostname</label>
+                <input 
+                  required
+                  value={newHost}
+                  onChange={(e) => setNewHost(e.target.value)}
+                  type="text"
+                  placeholder="WORKSTATION-01"
+                  className="w-full bg-surface-low border-b-2 border-surface-light text-white font-mono text-sm px-4 py-3 focus:outline-none focus:border-cyberblue transition-colors placeholder-[#3b494c]"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#bac9cc] mb-2">IP Address</label>
+                <input
+                  value={newIp}
+                  onChange={(e) => setNewIp(e.target.value)} 
+                  type="text"
+                  placeholder="192.168.1.100"
+                  className="w-full bg-surface-low border-b-2 border-surface-light text-white font-mono text-sm px-4 py-3 focus:outline-none focus:border-cyberblue transition-colors placeholder-[#3b494c]"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#bac9cc] mb-2">WinRM User</label>
+                <input
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)} 
+                  type="text"
+                  placeholder="Administrator"
+                  className="w-full bg-surface-low border-b-2 border-surface-light text-white font-mono text-sm px-4 py-3 focus:outline-none focus:border-cyberblue transition-colors placeholder-[#3b494c]"
+                />
+              </div>
+              <div className="pb-4">
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#bac9cc] mb-2">Auth Token / Pass</label>
+                <input
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)} 
+                  type="password"
+                  placeholder="••••••••••••••••"
+                  className="w-full bg-surface-low border-b-2 border-surface-light text-white font-mono text-sm px-4 py-3 focus:outline-none focus:border-cyberblue transition-colors placeholder-[#3b494c]"
+                />
+              </div>
+              
+              <button 
+                type="submit"
+                className="w-full text-cyberblue border border-cyberblue/40 px-4 py-3 bg-surface-low hover:bg-cyberblue hover:text-[#00363d] uppercase font-bold text-xs tracking-widest transition-colors flex items-center justify-center gap-2"
+              >
+                <Plus size={14} />
+                Register Node
+              </button>
+            </form>
+          </div>
+
+          <div className="bg-surface-base border border-[#93000a] p-6 relative shadow-[0_0_32px_rgba(0,0,0,0.5)]">
+             <div className="absolute top-0 left-0 w-full h-1 bg-[#ffb4ab]" />
+             <h3 className="text-xs font-black uppercase tracking-widest text-[#ffb4ab] flex items-center gap-2 mb-3 mt-2">
+              <ShieldAlert size={16} />
+              Global Override
+            </h3>
+            <p className="text-[10px] text-[#bac9cc] mb-5 leading-relaxed font-mono">
+              Running a targeted Incident Response payload will orchestrate all active nodes. Requires manual authorization override.
+            </p>
+            <button onClick={handleGlobalScan} className="w-full bg-[rgba(147,0,10,0.2)] text-[#ffb4ab] border border-[#ffb4ab]/50 hover:bg-[#93000a] hover:text-[#ffdad6] px-4 py-3 uppercase font-black text-[10px] tracking-widest transition-colors flex items-center justify-center gap-2">
+              <Command size={14} />
+              Execute Tactic
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

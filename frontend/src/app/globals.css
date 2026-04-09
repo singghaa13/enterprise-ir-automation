@@ -1,26 +1,22 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-cyberblue: #00E5FF;
+  --color-cyberblue-dim: #00daf3;
+  --color-background-hud: #0b0f11;
+  --color-surface-base: #101416;
+  --color-surface-low: #181c1e;
+  --color-surface-dark: #1c2022;
+  --color-surface-high: #272b2d;
+  --color-surface-light: #313538;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-background-hud);
+  color: #e0e3e5;
+}
+
+/* Force 0px border radiuses as per the Kinetic Monolith North Star */
+* {
+  border-radius: 0px !important;
 }

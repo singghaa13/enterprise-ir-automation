@@ -24,6 +24,21 @@ def trigger_scan(scan_in: schemas.ScanCreate, background_tasks: BackgroundTasks,
     background_tasks.add_task(run_ir_workflow, scan.id, endpoint.hostname)
     return scan
 
+@router.post("/global", response_model=List[schemas.Scan])
+def trigger_global_scan(background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    endpoints = db.query(models.Endpoint).all()
+    scans = []
+    
+    for endpoint in endpoints:
+        scan = models.Scan(endpoint_id=endpoint.id, status="running")
+        db.add(scan)
+        db.commit()
+        db.refresh(scan)
+        background_tasks.add_task(run_ir_workflow, scan.id, endpoint.hostname)
+        scans.append(scan)
+        
+    return scans
+
 @router.get("/", response_model=List[schemas.Scan])
 def list_scans(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     scans = db.query(models.Scan).offset(skip).limit(limit).all()
