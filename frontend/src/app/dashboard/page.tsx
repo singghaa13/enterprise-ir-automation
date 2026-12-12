@@ -4,9 +4,49 @@ import { useAuth } from '@/context/AuthContext';
 import { Activity, ShieldAlert, Monitor, Terminal, Map as MapIcon } from 'lucide-react';
 
 export default function DashboardOverview() {
+type Attack = {
+  id: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  color: string;
+};
   const { token } = useAuth();
   const [stats, setStats] = useState({ endpoints: 0, scans: 0, high_findings: 0 });
   const [loading, setLoading] = useState(true);
+  const [mapNodes, setMapNodes] = useState<{id: number, x: number, y: number, color: string, pulsePattern: string}[]>([]);
+  const [attacks, setAttacks] = useState<Attack[]>([]);
+
+  // Engine for Attack Lines Spawning
+  useEffect(() => {
+    const interval = setInterval(() => {
+      // 60% chance to spawn an attack every 800ms
+      if (Math.random() > 0.4) {
+        const startX = Math.floor(Math.random() * 80) + 10;
+        const startY = Math.floor(Math.random() * 80) + 10;
+        const endX = Math.floor(Math.random() * 80) + 10;
+        const endY = Math.floor(Math.random() * 80) + 10;
+        
+        const newAttack: Attack = {
+          id: Math.random().toString(36).substring(7),
+          startX,
+          startY,
+          endX,
+          endY,
+          color: Math.random() > 0.8 ? '#ffb4ab' : '#00e5ff' 
+        };
+        
+        setAttacks(prev => [...prev.slice(-15), newAttack]); // keep max 15 lines visually to restrict dom
+        
+        // Remove after 1.5s
+        setTimeout(() => {
+          setAttacks(prev => prev.filter(a => a.id !== newAttack.id));
+        }, 1500);
+      }
+    }, 800);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -26,6 +66,17 @@ export default function DashboardOverview() {
           scans: scans.length,
           high_findings: 0 // Mocked for simplicity on dashboard overview
         });
+        
+        // Generate random map nodes to simulate live global telemetry based on stats
+        const nodeCount = Math.max(endpoints.length + scans.length, 5); // At least 5 default sensors
+        const generatedNodes = Array.from({ length: Math.min(nodeCount * 3, 40) }).map((_, i) => ({
+          id: i,
+          x: Math.floor(Math.random() * 80) + 10, // Keep within % bounds
+          y: Math.floor(Math.random() * 80) + 10,
+          color: Math.random() > 0.85 ? '#ffb4ab' : '#00e5ff', // Occasional critical highlight
+          pulsePattern: Math.random() > 0.5 ? 'animate-pulse' : 'animate-ping'
+        }));
+        setMapNodes(generatedNodes);
       } catch (err) {
         console.error(err);
       } finally {
@@ -101,12 +152,73 @@ export default function DashboardOverview() {
           </h3>
           <span className="text-[10px] text-cyberblue font-mono uppercase bg-cyberblue/10 px-2 py-1 border border-cyberblue/30">Live Feed</span>
         </div>
-        <div className="h-64 bg-surface-dark relative overflow-hidden flex items-center justify-center border-b-[1px] border-surface-light/50">
-          {/* Mockup for map overlay: A grid with some cyberblue highlight dots */}
-          <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'linear-gradient(#44484b 1px, transparent 1px), linear-gradient(90deg, #44484b 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-          <div className="absolute w-3 h-3 bg-cyberblue rounded-full blur-[2px] top-1/4 left-1/3 animate-pulse"></div>
-          <div className="absolute w-2 h-2 bg-[#ffb4ab] rounded-full blur-[1px] top-1/2 left-2/3 animate-ping"></div>
-          <p className="text-surface-light font-black uppercase text-4xl tracking-widest absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-30 select-none">World_Map_Render</p>
+        <div 
+          className="h-64 bg-surface-dark relative overflow-hidden border-b-[1px] border-surface-light/50 bg-cover bg-center"
+          style={{ backgroundImage: 'url("/world-map-hud.png")' }}
+        >
+          {/* Technical overlay grid */}
+          <div className="absolute inset-0 opacity-20 hover:opacity-10 transition-opacity" style={{ backgroundImage: 'linear-gradient(#44484b 1px, transparent 1px), linear-gradient(90deg, #44484b 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
+          
+          {/* Active Telemetry Overlay layer */}
+          <div className="absolute inset-0 bg-[#00141a]/40 mix-blend-multiply pointer-events-none"></div>
+
+          {/* Dynamic Nodes */}
+          {mapNodes.map((node) => (
+            <div 
+              key={node.id}
+              className={`absolute w-1.5 h-1.5 rounded-full ${node.pulsePattern}`}
+              style={{
+                top: `${node.y}%`,
+                left: `${node.x}%`,
+                backgroundColor: node.color,
+                boxShadow: `0 0 8px ${node.color}`
+              }}
+            />
+          ))}
+
+          {/* Random targeting crosshair to make it look tactical */}
+          {mapNodes.length > 0 && (
+            <div 
+              className="absolute border border-cyberblue/50 rounded-full w-12 h-12 flex items-center justify-center transition-all duration-1000 ease-in-out"
+              style={{
+                top: `calc(${mapNodes[0].y}% - 24px)`,
+                left: `calc(${mapNodes[0].x}% - 24px)`,
+              }}
+            >
+              <div className="w-1 h-1 bg-cyberblue rounded-full"></div>
+              <div className="absolute top-0 w-[1px] h-[4px] bg-cyberblue"></div>
+              <div className="absolute bottom-0 w-[1px] h-[4px] bg-cyberblue"></div>
+              <div className="absolute left-0 w-[4px] h-[1px] bg-cyberblue"></div>
+              <div className="absolute right-0 w-[4px] h-[1px] bg-cyberblue"></div>
+            </div>
+          )}
+
+          {/* Animated Attack Lasers */}
+          <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_0_4px_rgba(0,229,255,0.8)]" viewBox="0 0 100 100" preserveAspectRatio="none">
+            {attacks.map(attack => {
+              // Calculate control point for a nice arc by bowing out halfway through
+              const midX = (attack.startX + attack.endX) / 2;
+              const midY = (attack.startY + attack.endY) / 2;
+              // Add an off-axis curve logic
+              const curveX = midX + (attack.startY - attack.endY) * 0.2;
+              const curveY = midY + (attack.endX - attack.startX) * 0.2;
+              const pathD = `M ${attack.startX} ${attack.startY} Q ${curveX} ${curveY} ${attack.endX} ${attack.endY}`;
+              
+              return (
+                <path
+                  key={attack.id}
+                  d={pathD}
+                  fill="transparent"
+                  stroke={attack.color}
+                  strokeWidth="0.3"
+                  strokeDasharray="20 150"
+                  strokeDashoffset="150"
+                  className="animate-cyber-attack"
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            })}
+          </svg>
         </div>
       </div>
       

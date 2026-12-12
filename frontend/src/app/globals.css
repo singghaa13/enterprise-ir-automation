@@ -20,3 +20,25 @@ body {
 * {
   border-radius: 0px !important;
 }
+
+/* Cyber Attack Vector Animations */
+@keyframes cyber-attack-path {
+  0% {
+    stroke-dashoffset: 150;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -150;
+    opacity: 0;
+  }
+}
+
+.animate-cyber-attack {
+  animation: cyber-attack-path 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
