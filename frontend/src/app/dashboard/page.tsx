@@ -1,253 +1,174 @@
 "use client";
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
-import { Activity, ShieldAlert, Monitor, Terminal, Map as MapIcon } from 'lucide-react';
+import React, { useMemo } from 'react';
+import Link from 'next/link';
+import { ArrowRight, ShieldCheck, Server, FileText } from 'lucide-react';
+import { useEiraData } from '@/hooks/useEiraData';
+import { Card, PageHeader, StatusBadge, EmptyState, Skeleton, SEVERITY_STYLES, th, td } from '@/components/ui';
+import { ScanAllButton } from '@/components/ScanAllButton';
+import { API_URL, SEVERITY_ORDER, parseTimestamp, timeAgo, formatTimestamp } from '@/lib/api';
 
-export default function DashboardOverview() {
-type Attack = {
-  id: string;
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
-  color: string;
-};
-  const { token } = useAuth();
-  const [stats, setStats] = useState({ endpoints: 0, scans: 0, high_findings: 0 });
-  const [loading, setLoading] = useState(true);
-  const [mapNodes, setMapNodes] = useState<{id: number, x: number, y: number, color: string, pulsePattern: string}[]>([]);
-  const [attacks, setAttacks] = useState<Attack[]>([]);
+export default function OverviewPage() {
+  const { token, endpoints, scans, loading, error } = useEiraData();
 
-  // Engine for Attack Lines Spawning
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // 60% chance to spawn an attack every 800ms
-      if (Math.random() > 0.4) {
-        const startX = Math.floor(Math.random() * 80) + 10;
-        const startY = Math.floor(Math.random() * 80) + 10;
-        const endX = Math.floor(Math.random() * 80) + 10;
-        const endY = Math.floor(Math.random() * 80) + 10;
-        
-        const newAttack: Attack = {
-          id: Math.random().toString(36).substring(7),
-          startX,
-          startY,
-          endX,
-          endY,
-          color: Math.random() > 0.8 ? '#ffb4ab' : '#00e5ff' 
-        };
-        
-        setAttacks(prev => [...prev.slice(-15), newAttack]); // keep max 15 lines visually to restrict dom
-        
-        // Remove after 1.5s
-        setTimeout(() => {
-          setAttacks(prev => prev.filter(a => a.id !== newAttack.id));
-        }, 1500);
-      }
-    }, 800);
-    return () => clearInterval(interval);
-  }, []);
+  const data = useMemo(() => {
+    const findings = scans.flatMap(s => s.findings ?? []);
+    const bySeverity = SEVERITY_ORDER.map(sev => ({
+      sev,
+      count: findings.filter(f => (f.severity ?? 'Info').toLowerCase() === sev.toLowerCase()).length,
+    }));
+    const tactics = Object.entries(
+      findings.reduce<Record<string, number>>((acc, f) => {
+        if (f.tactic) acc[f.tactic] = (acc[f.tactic] ?? 0) + 1;
+        return acc;
+      }, {})
+    ).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const recent = [...scans]
+      .sort((a, b) => parseTimestamp(b.timestamp).getTime() - parseTimestamp(a.timestamp).getTime())
+      .slice(0, 8);
+    const running = scans.filter(s => s.status === 'running' || s.status === 'pending').length;
+    const failed = scans.filter(s => s.status === 'failed').length;
+    const urgent = bySeverity[0].count + bySeverity[1].count;
+    return { findings, bySeverity, tactics, recent, running, failed, urgent, last: recent[0] };
+  }, [scans]);
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      if (!token) return;
-      try {
-        const headers = { Authorization: `Bearer ${token}` };
-        const [epRes, scRes] = await Promise.all([
-          fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/endpoints`, { headers }),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/scans`, { headers })
-        ]);
-        
-        const endpoints = epRes.ok ? await epRes.json() : [];
-        const scans = scRes.ok ? await scRes.json() : [];
-        
-        setStats({
-          endpoints: endpoints.length,
-          scans: scans.length,
-          high_findings: 0 // Mocked for simplicity on dashboard overview
-        });
-        
-        // Generate random map nodes to simulate live global telemetry based on stats
-        const nodeCount = Math.max(endpoints.length + scans.length, 5); // At least 5 default sensors
-        const generatedNodes = Array.from({ length: Math.min(nodeCount * 3, 40) }).map((_, i) => ({
-          id: i,
-          x: Math.floor(Math.random() * 80) + 10, // Keep within % bounds
-          y: Math.floor(Math.random() * 80) + 10,
-          color: Math.random() > 0.85 ? '#ffb4ab' : '#00e5ff', // Occasional critical highlight
-          pulsePattern: Math.random() > 0.5 ? 'animate-pulse' : 'animate-ping'
-        }));
-        setMapNodes(generatedNodes);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchStats();
-  }, [token]);
+  const hostFor = (id: number) => endpoints.find(e => e.id === id)?.hostname ?? `Endpoint #${id}`;
 
   return (
-    <div className="space-y-10 min-h-full font-sans tracking-tight">
-      {/* Header section */}
-      <div className="flex justify-between items-end pb-4 border-b-2 border-surface-light">
-        <div>
-          <h1 className="text-3xl font-black uppercase tracking-widest text-[#e0e3e5]">EIRA Cobalt HUD</h1>
-          <p className="text-xs text-cyberblue uppercase tracking-[0.2em] mt-2">Tactical Cyber-Intelligence Interface</p>
+    <>
+      <PageHeader
+        title="Overview"
+        description="Incident response activity across your registered endpoints."
+        actions={<ScanAllButton token={token} endpointCount={endpoints.length} />}
+      />
+
+      {error && (
+        <div className="mb-6 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">
+          Couldn’t reach the EIRA API ({error}). Check that the backend is running on {API_URL}.
         </div>
-        <button className="bg-cyberblue hover:bg-cyberblue-dim text-[#00363d] px-6 py-3 uppercase font-black text-sm tracking-widest transition-all shadow-[0_0_24px_rgba(0,229,255,0.2)] hover:shadow-[0_0_32px_rgba(0,229,255,0.4)] flex items-center gap-2">
-          <Activity size={18} />
-          Trigger Scan
-        </button>
+      )}
+
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        <Stat label="Endpoints" loading={loading} value={endpoints.length}
+          sub={endpoints.length ? `${new Set(scans.map(s => s.endpoint_id)).size} scanned at least once` : 'None registered'} />
+        <Stat label="Scans run" loading={loading} value={scans.length}
+          sub={data.running ? `${data.running} in progress` : data.last ? `Last ${timeAgo(data.last.timestamp)}` : 'No scans yet'} />
+        <Stat label="Critical & high findings" loading={loading} value={data.urgent}
+          tone={data.urgent ? 'danger' : undefined}
+          sub={`${data.findings.length} findings total`} />
+        <Stat label="Failed scans" loading={loading} value={data.failed}
+          tone={data.failed ? 'warn' : undefined}
+          sub={data.failed ? 'Check scan logs' : 'All scans completed'} />
       </div>
 
-      {/* Primary Metrics Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-surface-dark border-l-4 border-cyberblue px-6 py-8 relative overflow-hidden group">
-          <div className="absolute -right-4 -top-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <Monitor size={120} />
-          </div>
-          <div className="flex justify-between items-start mb-4 relative z-10">
-            <h3 className="text-[#bac9cc] text-xs font-bold uppercase tracking-[0.1em]">Total Endpoints</h3>
-            <Monitor size={20} className="text-cyberblue" />
-          </div>
-          <p className="text-5xl font-black text-[#e0e3e5] relative z-10 font-mono tracking-tighter shadow-none drop-shadow-[0_0_8px_rgba(0,229,255,0.3)]">
-            {loading ? '...' : stats.endpoints}
-          </p>
-        </div>
-        
-        <div className="bg-surface-dark border-l-4 border-cyberblue px-6 py-8 relative overflow-hidden group">
-          <div className="absolute -right-4 -top-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <Activity size={120} />
-          </div>
-          <div className="flex justify-between items-start mb-4 relative z-10">
-            <h3 className="text-[#bac9cc] text-xs font-bold uppercase tracking-[0.1em]">Active Scans</h3>
-            <Activity size={20} className="text-cyberblue" />
-          </div>
-          <p className="text-5xl font-black text-[#e0e3e5] relative z-10 font-mono tracking-tighter shadow-none drop-shadow-[0_0_8px_rgba(0,229,255,0.3)]">
-            {loading ? '...' : stats.scans}
-          </p>
-        </div>
-
-        <div className="bg-surface-dark border-l-4 border-[#ffb4ab] px-6 py-8 relative overflow-hidden group">
-          <div className="absolute -right-4 -top-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <ShieldAlert size={120} />
-          </div>
-          <div className="flex justify-between items-start mb-4 relative z-10">
-            <h3 className="text-[#bac9cc] text-xs font-bold uppercase tracking-[0.1em]">Critical Findings</h3>
-            <ShieldAlert size={20} className="text-[#ffb4ab]" />
-          </div>
-          <p className="text-5xl font-black text-[#ffb4ab] relative z-10 font-mono tracking-tighter shadow-none drop-shadow-[0_0_8px_rgba(255,180,171,0.3)]">
-            {loading ? '...' : (stats.high_findings === 0 ? '0' : `0${stats.high_findings}`)}
-          </p>
-        </div>
-      </div>
-
-      {/* Global Threat Map Visualization */}
-      <div className="bg-surface-low border border-surface-light mt-8">
-        <div className="px-6 py-4 border-b border-surface-light bg-surface-base flex justify-between items-center">
-          <h3 className="text-xs font-bold uppercase tracking-[0.1em] text-[#e0e3e5] flex items-center gap-2">
-            <MapIcon size={16} className="text-cyberblue" />
-            Global Threat Map
-          </h3>
-          <span className="text-[10px] text-cyberblue font-mono uppercase bg-cyberblue/10 px-2 py-1 border border-cyberblue/30">Live Feed</span>
-        </div>
-        <div 
-          className="h-64 bg-surface-dark relative overflow-hidden border-b-[1px] border-surface-light/50 bg-cover bg-center"
-          style={{ backgroundImage: 'url("/world-map-hud.png")' }}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card
+          className="lg:col-span-2"
+          title="Recent scans"
+          actions={<Link href="/dashboard/endpoints" className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-1">All endpoints <ArrowRight size={12} /></Link>}
         >
-          {/* Technical overlay grid */}
-          <div className="absolute inset-0 opacity-20 hover:opacity-10 transition-opacity" style={{ backgroundImage: 'linear-gradient(#44484b 1px, transparent 1px), linear-gradient(90deg, #44484b 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-          
-          {/* Active Telemetry Overlay layer */}
-          <div className="absolute inset-0 bg-[#00141a]/40 mix-blend-multiply pointer-events-none"></div>
-
-          {/* Dynamic Nodes */}
-          {mapNodes.map((node) => (
-            <div 
-              key={node.id}
-              className={`absolute w-1.5 h-1.5 rounded-full ${node.pulsePattern}`}
-              style={{
-                top: `${node.y}%`,
-                left: `${node.x}%`,
-                backgroundColor: node.color,
-                boxShadow: `0 0 8px ${node.color}`
-              }}
-            />
-          ))}
-
-          {/* Random targeting crosshair to make it look tactical */}
-          {mapNodes.length > 0 && (
-            <div 
-              className="absolute border border-cyberblue/50 rounded-full w-12 h-12 flex items-center justify-center transition-all duration-1000 ease-in-out"
-              style={{
-                top: `calc(${mapNodes[0].y}% - 24px)`,
-                left: `calc(${mapNodes[0].x}% - 24px)`,
-              }}
-            >
-              <div className="w-1 h-1 bg-cyberblue rounded-full"></div>
-              <div className="absolute top-0 w-[1px] h-[4px] bg-cyberblue"></div>
-              <div className="absolute bottom-0 w-[1px] h-[4px] bg-cyberblue"></div>
-              <div className="absolute left-0 w-[4px] h-[1px] bg-cyberblue"></div>
-              <div className="absolute right-0 w-[4px] h-[1px] bg-cyberblue"></div>
-            </div>
+          {loading ? (
+            <div className="p-4 space-y-3">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-5" />)}</div>
+          ) : data.recent.length === 0 ? (
+            <EmptyState icon={<Server size={20} />} title="No scans yet"
+              description="Register an endpoint, then run a scan to collect telemetry and detections." />
+          ) : (
+            <table className="w-full">
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={th}>Endpoint</th>
+                  <th className={th}>Status</th>
+                  <th className={th}>Findings</th>
+                  <th className={th}>Started</th>
+                  <th className={`${th} text-right`}><span className="sr-only">Log</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.recent.map(s => (
+                  <tr key={s.id} className="hover:bg-raised/50">
+                    <td className={`${td} font-medium`}>{hostFor(s.endpoint_id)}</td>
+                    <td className={td}><StatusBadge status={s.status} /></td>
+                    <td className={`${td} tabular-nums text-fg-muted`}>{s.findings?.length ?? 0}</td>
+                    <td className={`${td} text-fg-muted`} title={formatTimestamp(s.timestamp)}>{timeAgo(s.timestamp)}</td>
+                    <td className={`${td} text-right`}>
+                      <a href={`${API_URL}/scans/${s.id}/log`} target="_blank" rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg">
+                        <FileText size={12} /> Log
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
+        </Card>
 
-          {/* Animated Attack Lasers */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_0_4px_rgba(0,229,255,0.8)]" viewBox="0 0 100 100" preserveAspectRatio="none">
-            {attacks.map(attack => {
-              // Calculate control point for a nice arc by bowing out halfway through
-              const midX = (attack.startX + attack.endX) / 2;
-              const midY = (attack.startY + attack.endY) / 2;
-              // Add an off-axis curve logic
-              const curveX = midX + (attack.startY - attack.endY) * 0.2;
-              const curveY = midY + (attack.endX - attack.startX) * 0.2;
-              const pathD = `M ${attack.startX} ${attack.startY} Q ${curveX} ${curveY} ${attack.endX} ${attack.endY}`;
-              
-              return (
-                <path
-                  key={attack.id}
-                  d={pathD}
-                  fill="transparent"
-                  stroke={attack.color}
-                  strokeWidth="0.3"
-                  strokeDasharray="20 150"
-                  strokeDashoffset="150"
-                  className="animate-cyber-attack"
-                  vectorEffect="non-scaling-stroke"
-                />
-              );
-            })}
-          </svg>
+        <div className="space-y-6">
+          <Card title="Findings by severity" bodyClassName="p-4">
+            {loading ? <Skeleton className="h-24" /> : data.findings.length === 0 ? (
+              <div className="flex items-start gap-3 text-[13px]">
+                <ShieldCheck size={18} className="text-ok shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-fg">No findings</p>
+                  <p className="text-fg-muted mt-0.5">Completed scans haven’t flagged any detections.</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex h-2 overflow-hidden rounded-full bg-raised mb-4">
+                  {data.bySeverity.filter(b => b.count).map(b => (
+                    <div key={b.sev} className={SEVERITY_STYLES[b.sev.toLowerCase()].bar}
+                      style={{ width: `${(b.count / data.findings.length) * 100}%` }} />
+                  ))}
+                </div>
+                <ul className="space-y-2">
+                  {data.bySeverity.map(b => (
+                    <li key={b.sev} className="flex items-center gap-2 text-[13px]">
+                      <span className={`size-2 rounded-sm ${SEVERITY_STYLES[b.sev.toLowerCase()].bar}`} />
+                      <span className="text-fg-muted">{b.sev}</span>
+                      <span className="ml-auto tabular-nums">{b.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+
+          <Card title="Top ATT&CK tactics" bodyClassName="p-4">
+            {loading ? <Skeleton className="h-16" /> : data.tactics.length === 0 ? (
+              <p className="text-[13px] text-fg-muted">Tactics appear here once findings are mapped to MITRE ATT&CK.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {data.tactics.map(([tactic, count]) => (
+                  <li key={tactic} className="text-[13px]">
+                    <div className="flex justify-between mb-1">
+                      <span className="text-fg-muted">{tactic}</span>
+                      <span className="tabular-nums">{count}</span>
+                    </div>
+                    <div className="h-1 rounded-full bg-raised">
+                      <div className="h-1 rounded-full bg-accent/70" style={{ width: `${(count / data.tactics[0][1]) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </div>
       </div>
-      
-      {/* Telemetry Log Feed */}
-      <div className="bg-surface-base border border-surface-light mt-8">
-        <div className="px-6 py-4 border-b border-surface-light flex justify-between items-center">
-          <h3 className="text-xs font-bold uppercase tracking-[0.1em] text-[#e0e3e5] flex items-center gap-2">
-            <Terminal size={16} className="text-[#bac9cc]" />
-            Recent Telemetry
-          </h3>
-        </div>
-        <div className="p-6 font-mono text-xs text-[#bac9cc] space-y-3 bg-surface-low/50">
-          <div className="flex gap-4 items-start border-l-2 border-surface-light pl-4 hover:border-cyberblue transition-colors">
-            <span className="text-cyberblue w-16 opacity-80">14:22:05</span>
-            <span className="text-[#e0e3e5]">SEC-WRK-0429</span>
-            <span>SCAN COMPLETE - Payload delivered successfully.</span>
-          </div>
-          <div className="flex gap-4 items-start border-l-2 border-surface-light pl-4 hover:border-[#ffb4ab] transition-colors">
-            <span className="text-[#ffb4ab] w-16 opacity-80">14:20:12</span>
-            <span className="text-[#e0e3e5]">10.0.0.22</span>
-            <span className="text-[#ffb4ab]">UNAUTHORIZED_ACCESS_ATTEMPT - Port 5985 closed. Standard WinRM connection failed.</span>
-          </div>
-          <div className="flex gap-4 items-start border-l-2 border-surface-light pl-4 hover:border-cyberblue transition-colors">
-            <span className="text-cyberblue w-16 opacity-80">13:45:00</span>
-            <span className="text-[#e0e3e5]">192.168.1.104</span>
-            <span>SYSTEM PROFILING - Discovery completed.</span>
-          </div>
-        </div>
-      </div>
+    </>
+  );
+}
+
+function Stat({ label, value, sub, loading, tone }: {
+  label: string; value: number; sub: string; loading: boolean; tone?: 'danger' | 'warn';
+}) {
+  return (
+    <div className="bg-panel px-4 py-4">
+      <p className="text-xs text-fg-muted">{label}</p>
+      {loading ? <Skeleton className="mt-2 h-7 w-12" /> : (
+        <p className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${
+          tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'}`}>{value}</p>
+      )}
+      <p className="mt-1 text-xs text-fg-subtle">{loading ? ' ' : sub}</p>
     </div>
   );
 }
