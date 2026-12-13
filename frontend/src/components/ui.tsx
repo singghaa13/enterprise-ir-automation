@@ -28,7 +28,7 @@ export function Card({ title, actions, children, className, bodyClassName }: {
   bodyClassName?: string;
 }) {
   return (
-    <section className={cx('rounded-lg border border-line bg-panel', className)}>
+    <section className={cx('relative min-w-0 rounded-lg border border-line bg-panel', className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 h-11">
           <h2 className="text-[13px] font-medium text-fg">{title}</h2>
@@ -142,5 +142,6 @@ export const inputClass =
   'w-full h-8 rounded-md border border-line-strong bg-canvas px-2.5 text-[13px] text-fg placeholder:text-fg-subtle ' +
   'focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
-export const th = 'px-4 h-9 text-left text-xs font-medium text-fg-subtle';
+// `relative` keeps sr-only labels inside the table's scroll container.
+export const th = 'relative px-4 h-9 text-left text-xs font-medium text-fg-subtle';
 export const td = 'px-4 py-3 align-middle';

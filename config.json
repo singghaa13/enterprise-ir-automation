@@ -7,7 +7,8 @@
     "MaxSecurityEvents": 2000,
     "SecurityLookbackHours": 24,
     "CollectAutoruns": true,
-    "SysinternalsAutorunsPath": "C:\\Sysinternals\\autoruns.exe"
+    "SysinternalsAutorunsPath": "C:\\Sysinternals\\autorunsc64.exe",
+    "AutorunsTimeoutSeconds": 120
   },
   "Remote": {
     "Enabled": true,
@@ -17,20 +18,82 @@
     "SkipUnreachableHosts": true
   },
   "Detection": {
-    "PrivEscEventIds": [4672, 4728, 4732],
+    "PrivEscEventIds": [
+      4672,
+      4728,
+      4732,
+      4756
+    ],
     "SuspiciousParentChild": [
-      { "ParentImageRegex": "(?i)\\\\(winword|excel|powerpnt)\\.exe$", "ChildImageRegex": "(?i)\\\\(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32)\\.exe$", "Severity": "High", "TechniqueId": "T1204.002", "TechniqueName": "User Execution: Malicious File" },
-      { "ParentImageRegex": "(?i)\\\\explorer\\.exe$", "ChildImageRegex": "(?i)\\\\(powershell|pwsh|mshta|wscript|cscript)\\.exe$", "Severity": "Medium", "TechniqueId": "T1059.001", "TechniqueName": "Command and Scripting Interpreter: PowerShell" }
+      {
+        "ParentImageRegex": "(?i)\\\\(winword|excel|powerpnt)\\.exe$",
+        "ChildImageRegex": "(?i)\\\\(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32)\\.exe$",
+        "Severity": "High",
+        "TechniqueId": "T1204.002",
+        "TechniqueName": "User Execution: Malicious File"
+      },
+      {
+        "ParentImageRegex": "(?i)\\\\explorer\\.exe$",
+        "ChildImageRegex": "(?i)\\\\(powershell|pwsh|mshta|wscript|cscript)\\.exe$",
+        "Severity": "Medium",
+        "TechniqueId": "T1059.001",
+        "TechniqueName": "Command and Scripting Interpreter: PowerShell"
+      }
     ],
     "Network": {
       "AllowPrivateRangesOnly": false,
-      "SuspiciousRemotePorts": [ 4444, 1337, 6667, 31337, 5985, 5986, 8080, 9001, 9050 ],
-      "KnownGoodRemotePorts": [ 53, 80, 443, 123 ]
+      "SuspiciousRemotePorts": [
+        4444,
+        1337,
+        6667,
+        31337,
+        5985,
+        5986,
+        8080,
+        9001,
+        9050
+      ],
+      "KnownGoodRemotePorts": [
+        53,
+        80,
+        443,
+        123
+      ]
     },
     "UnsignedBinary": {
       "TreatNoSignatureAsSuspicious": true,
       "AllowMicrosoftSignedOnly": false
+    },
+    "Kernel": {
+      "VulnerableDriverNames": [
+        "RTCore64.sys",
+        "RTCore32.sys",
+        "gdrv.sys",
+        "AsIO.sys",
+        "AsIO2.sys",
+        "AsIO3.sys",
+        "dbutil_2_3.sys",
+        "iqvw64e.sys",
+        "WinRing0x64.sys",
+        "WinRing0.sys",
+        "mhyprot2.sys",
+        "aswArPot.sys",
+        "kprocesshacker.sys",
+        "zamguard64.sys",
+        "zam64.sys",
+        "truesight.sys",
+        "AsrDrv103.sys",
+        "AsrDrv104.sys",
+        "cpuz141.sys"
+      ]
     }
+  },
+  "DeepScan": {
+    "WinPmemPath": "C:\\ProgramData\\EIRA\\tools\\winpmem_mini_x64_rc2.exe",
+    "VolatilityPath": "C:\\ProgramData\\EIRA\\tools\\volatility3\\Scripts\\vol.exe",
+    "ImageDirectory": "C:\\ProgramData\\EIRA\\memory",
+    "KeepMemoryImage": false,
+    "CaptureTimeoutMinutes": 30,
+    "PluginTimeoutMinutes": 20
   }
 }
-

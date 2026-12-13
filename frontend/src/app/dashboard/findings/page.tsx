@@ -72,7 +72,8 @@ export default function FindingsPage() {
             <EmptyState title="No matching findings" description="Try a different severity or search term." />
           )
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+            <table className="w-full">
             <thead className="border-b border-line">
               <tr>
                 <th className={`${th} w-8`}><span className="sr-only">Expand</span></th>
@@ -94,7 +95,7 @@ export default function FindingsPage() {
                       </td>
                       <td className={td}><SeverityBadge severity={f.severity} /></td>
                       <td className={`${td} max-w-md`}>
-                        <p className="font-medium text-fg">{f.title ?? 'Untitled finding'}</p>
+                        <p className="font-medium text-fg [overflow-wrap:anywhere]">{f.title ?? 'Untitled finding'}</p>
                         {f.category && <p className="text-xs text-fg-subtle mt-0.5">{f.category}</p>}
                       </td>
                       <td className={`${td} whitespace-nowrap`}>
@@ -137,6 +138,7 @@ export default function FindingsPage() {
               })}
             </tbody>
           </table>
+            </div>
         )}
       </Card>
     </>

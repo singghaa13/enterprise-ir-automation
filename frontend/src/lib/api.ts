@@ -25,8 +25,20 @@ export interface Scan {
   id: number;
   endpoint_id: number;
   status: 'pending' | 'running' | 'completed' | 'failed' | string;
+  deep?: boolean;
   timestamp: string;
   findings: Finding[];
+}
+
+/** Whether a memory-forensics deep scan can run on the machine hosting EIRA. */
+export interface DeepScanReadiness {
+  Ready: boolean;
+  Problems: string[];
+  IsAdmin?: boolean;
+  RamGB?: number;
+  FreeGB?: number | null;
+  ImageDirectory?: string;
+  LocalHostNames?: string[];
 }
 
 export async function api<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
@@ -51,6 +63,7 @@ export async function api<T>(path: string, token: string | null, init: RequestIn
 
 export const fetchEndpoints = (token: string | null) => api<Endpoint[]>('/endpoints/', token);
 export const fetchScans = (token: string | null) => api<Scan[]>('/scans/?limit=1000', token);
+export const fetchDeepScanReadiness = (token: string | null) => api<DeepScanReadiness>('/scans/deep/readiness', token);
 export const startGlobalScan = (token: string | null) => api<Scan[]>('/scans/global', token, { method: 'POST' });
 
 // Fired after anything that creates scans, so every open view can refresh.

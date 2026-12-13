@@ -70,7 +70,7 @@ function Write-IRReports {
 
     try {
         $Findings | Select-Object HostName,DetectedAt,Category,Title,Severity,TechniqueId,TechniqueName,Tactic,Description,Recommendation |
-            Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8
+            Export-Csv -LiteralPath $csvPath -Encoding UTF8
         Write-IRLog -Logger $Logger -Level INFO -Message "CSV report written" -Data @{ Path = $csvPath }
     } catch {
         Write-IRLog -Logger $Logger -Level ERROR -Message "Failed to write CSV report" -Data @{ Error = $_.Exception.Message }

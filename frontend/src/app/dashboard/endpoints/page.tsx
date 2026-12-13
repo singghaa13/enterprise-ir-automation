@@ -1,11 +1,11 @@
 "use client";
-import React, { useMemo, useState } from 'react';
-import { Plus, Play, Trash2, FileText, Server } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus, Play, Trash2, FileText, Server, MemoryStick, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useEiraData } from '@/hooks/useEiraData';
 import { useToast } from '@/components/toast';
 import { ScanAllButton } from '@/components/ScanAllButton';
 import { Button, Card, EmptyState, Field, PageHeader, Skeleton, StatusBadge, inputClass, th, td } from '@/components/ui';
-import { API_URL, Endpoint, Scan, api, notifyScansChanged, parseTimestamp, timeAgo, formatTimestamp } from '@/lib/api';
+import { API_URL, DeepScanReadiness, Endpoint, Scan, api, fetchDeepScanReadiness, notifyScansChanged, parseTimestamp, timeAgo, formatTimestamp } from '@/lib/api';
 
 const EMPTY_FORM = { hostname: '', ip_address: '', username: '', password: '' };
 
@@ -15,6 +15,30 @@ export default function EndpointsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [deep, setDeep] = useState<DeepScanReadiness | null>(null);
+  const [checkingDeep, setCheckingDeep] = useState(false);
+
+  const checkDeep = useCallback(async () => {
+    setCheckingDeep(true);
+    try {
+      setDeep(await fetchDeepScanReadiness(token));
+    } catch (err) {
+      setDeep({ Ready: false, Problems: [`Couldn't check: ${(err as Error).message}`] });
+    } finally {
+      setCheckingDeep(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDeepScanReadiness(token)
+      .then(r => { if (!cancelled) setDeep(r); })
+      .catch(err => { if (!cancelled) setDeep({ Ready: false, Problems: [`Couldn't check: ${(err as Error).message}`] }); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const isLocal = (ep: Endpoint) =>
+    (deep?.LocalHostNames ?? []).some(n => n.toLowerCase() === ep.hostname.toLowerCase());
 
   const latestScan = useMemo(() => {
     const map = new Map<number, Scan>();
@@ -48,11 +72,17 @@ export default function EndpointsPage() {
     }
   };
 
-  const scanOne = async (ep: Endpoint) => {
+  const scanOne = async (ep: Endpoint, withMemory = false) => {
+    if (withMemory && !window.confirm(
+      `Run a deep scan of ${ep.hostname}?\n\n` +
+      `EIRA will copy all ${deep?.RamGB ?? ''} GB of RAM to ${deep?.ImageDirectory ?? 'disk'} and analyze it with Volatility 3. ` +
+      `This usually takes 20–60 minutes and slows the computer while it runs. ` +
+      `The memory copy contains passwords and other secrets; it is readable only by administrators and is deleted when the analysis finishes.`
+    )) return;
     setBusyId(ep.id);
     try {
-      await api<Scan>('/scans/', token, { method: 'POST', body: JSON.stringify({ endpoint_id: ep.id }) });
-      toast(`Scan started on ${ep.hostname}`);
+      await api<Scan>('/scans/', token, { method: 'POST', body: JSON.stringify({ endpoint_id: ep.id, deep: withMemory }) });
+      toast(`${withMemory ? 'Deep scan' : 'Scan'} started on ${ep.hostname}`);
       notifyScansChanged();
     } catch (err) {
       toast(`Couldn't start scan: ${(err as Error).message}`, 'error');
@@ -62,7 +92,11 @@ export default function EndpointsPage() {
   };
 
   const remove = async (ep: Endpoint) => {
-    if (!window.confirm(`Remove ${ep.hostname} from EIRA? Its scan history stays in the database.`)) return;
+    const scanCount = scans.filter(s => s.endpoint_id === ep.id).length;
+    const history = scanCount
+      ? ` This also permanently deletes its ${scanCount} scan${scanCount === 1 ? ' and its' : 's and their'} findings.`
+      : '';
+    if (!window.confirm(`Remove ${ep.hostname} from EIRA?${history}`)) return;
     setBusyId(ep.id);
     try {
       await api(`/endpoints/${ep.id}`, token, { method: 'DELETE' });
@@ -124,6 +158,7 @@ export default function EndpointsPage() {
                           {last ? (
                             <div className="flex items-center gap-3">
                               <StatusBadge status={last.status} />
+                              {last.deep && <span className="rounded border border-line px-1.5 py-px text-[11px] text-fg-muted">Deep</span>}
                               <span className="text-xs text-fg-subtle" title={formatTimestamp(last.timestamp)}>{timeAgo(last.timestamp)}</span>
                             </div>
                           ) : <span className="text-xs text-fg-subtle">Never scanned</span>}
@@ -140,6 +175,13 @@ export default function EndpointsPage() {
                               onClick={() => scanOne(ep)}>
                               {running ? 'Scanning' : 'Scan'}
                             </Button>
+                            {isLocal(ep) && (
+                              <Button size="sm" icon={<MemoryStick size={12} />} disabled={running || busyId === ep.id || !deep?.Ready}
+                                title={deep?.Ready ? 'Scan plus memory forensics' : 'Deep scan not ready; see the Memory deep scan panel'}
+                                onClick={() => scanOne(ep, true)}>
+                                Deep scan
+                              </Button>
+                            )}
                             <Button size="sm" variant="ghost" aria-label={`Remove ${ep.hostname}`} title="Remove endpoint"
                               disabled={busyId === ep.id} onClick={() => remove(ep)}
                               className="hover:!text-danger" icon={<Trash2 size={13} />} />
@@ -154,6 +196,7 @@ export default function EndpointsPage() {
           )}
         </Card>
 
+        <div className="space-y-6">
         <Card title="Add endpoint" bodyClassName="p-4">
           <form className="space-y-3.5" onSubmit={addEndpoint}>
             <Field label="Hostname">
@@ -173,6 +216,33 @@ export default function EndpointsPage() {
             </Button>
           </form>
         </Card>
+
+        <Card title="Memory deep scan" bodyClassName="p-4 space-y-3 text-[13px]">
+          <p className="text-fg-muted">
+            Captures this computer’s RAM and analyzes it with Volatility 3 for hidden processes, hidden drivers,
+            kernel hooks and injected code that live checks can’t see.
+          </p>
+          {!deep ? (
+            <Skeleton className="h-5" />
+          ) : deep.Ready ? (
+            <p className="flex items-center gap-2 text-ok"><CheckCircle2 size={14} /> Ready on this computer</p>
+          ) : (
+            <div className="space-y-2">
+              <p className="flex items-center gap-2 text-warn"><AlertTriangle size={14} /> Not ready</p>
+              <ul className="list-disc space-y-1 pl-5 text-fg-muted">
+                {deep.Problems.map(p => <li key={p}>{p}</li>)}
+              </ul>
+              <p className="text-xs text-fg-subtle">
+                Install the tools from an administrator PowerShell 7 window with{' '}
+                <code className="font-mono text-fg-muted">Scripts\Install-DeepScanTools.ps1</code>, then start the EIRA backend as administrator.
+              </p>
+            </div>
+          )}
+          <Button size="sm" variant="ghost" icon={<RefreshCw size={12} />} loading={checkingDeep} onClick={checkDeep}>
+            Check again
+          </Button>
+        </Card>
+        </div>
       </div>
     </>
   );

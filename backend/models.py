@@ -25,6 +25,7 @@ class Scan(Base):
     id = Column(Integer, primary_key=True, index=True)
     endpoint_id = Column(Integer, ForeignKey("endpoints.id"))
     status = Column(String, default="pending") # pending, running, completed, failed
+    deep = Column(Boolean, default=False, nullable=False, server_default="0")  # memory forensics included
     timestamp = Column(DateTime, default=datetime.datetime.utcnow)
     endpoint = relationship("Endpoint", back_populates="scans")
     findings = relationship("Finding", back_populates="scan", cascade="all, delete-orphan")

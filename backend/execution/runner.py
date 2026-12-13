@@ -19,7 +19,13 @@ WORKFLOW_SCRIPT = os.path.join(PROJECT_ROOT, "Scripts", "Invoke-IRWorkflow.ps1")
 BASE_CONFIG = os.path.join(PROJECT_ROOT, "config.json")
 
 # Timeout for the scan subprocess (seconds)
-SCAN_TIMEOUT = 300  # 5 minutes
+SCAN_TIMEOUT = 600  # 10 minutes: collection ~1 min, Autoruns signature checks ~2 min, plus remote overhead
+# Deep scans also capture all of RAM and run several Volatility plugins over it
+DEEP_SCAN_TIMEOUT = 3 * 60 * 60
+
+# Deep-scan problems: regular findings are still stored, but the scan is marked failed
+# because the memory analysis the user asked for didn't fully happen.
+DEEP_SCAN_FAILURE_MARKER = "Deep scan failed"
 
 # Log lines written by Invoke-IRWorkflow.ps1 when a host could not be collected.
 # The script skips such hosts and still exits 0, so the exit code alone can't tell us.
@@ -31,6 +37,23 @@ COLLECTION_FAILURE_MARKERS = (
     "Failed to load hosts list",
     "Failed to load configuration",
 )
+
+
+def is_local_host(hostname: str) -> bool:
+    return hostname.lower() in ["localhost", "127.0.0.1", os.environ.get("COMPUTERNAME", "").lower()]
+
+
+def check_deep_scan() -> dict:
+    """Ask the workflow script whether a deep scan can run here (admin, tools, disk space)."""
+    cmd = ["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+           f"& {_ps_quote(WORKFLOW_SCRIPT)} -CheckDeepScan -ConfigPath {_ps_quote(BASE_CONFIG)}"]
+    try:
+        out = subprocess.run(cmd, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=60)
+        return json.loads(out.stdout)
+    except FileNotFoundError:
+        return {"Ready": False, "Problems": ["PowerShell 7 (pwsh) is not installed."]}
+    except (subprocess.TimeoutExpired, ValueError) as e:
+        return {"Ready": False, "Problems": [f"Readiness check failed: {e}"]}
 
 
 def _ps_quote(value: str) -> str:
@@ -58,7 +81,7 @@ def _write_scan_config(scan_id: int) -> str:
     return config_path
 
 
-def run_ir_workflow(scan_id: int, hostname: str):
+def run_ir_workflow(scan_id: int, hostname: str, deep: bool = False):
     """Run the IR workflow in a background task with its own DB session."""
     db = SessionLocal()
     tmp_hosts_path = os.path.join(PROJECT_ROOT, f"hosts_{scan_id}.txt")
@@ -88,9 +111,12 @@ def run_ir_workflow(scan_id: int, hostname: str):
         if endpoint and endpoint.username and endpoint.password:
             env["WINRM_USER"] = endpoint.username
             env["WINRM_PASS"] = endpoint.password
-        elif hostname.lower() in ["localhost", "127.0.0.1", os.environ.get("COMPUTERNAME", "").lower()]:
+        elif is_local_host(hostname):
             # No credentials and the target is this machine: collect locally
             cmd[-1] += " -LocalOnly"
+        if deep:
+            cmd[-1] += " -DeepScan"
+        timeout = DEEP_SCAN_TIMEOUT if deep else SCAN_TIMEOUT
 
         logger.info(f"Running IR Workflow for scan {scan_id} on host {hostname}")
         logger.info(f"Command: {' '.join(cmd)}")
@@ -106,7 +132,7 @@ def run_ir_workflow(scan_id: int, hostname: str):
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 text=True,
-                timeout=SCAN_TIMEOUT,
+                timeout=timeout,
                 env=env,
             )
 
@@ -126,11 +152,15 @@ def run_ir_workflow(scan_id: int, hostname: str):
             return
 
         count = _ingest_findings(db, scan_id, _scan_reports_dir(scan_id))
+        if deep and DEEP_SCAN_FAILURE_MARKER in output:
+            logger.error(f"Scan {scan_id}: memory analysis did not complete; see the scan log.")
+            _update_scan_status(db, scan_id, "failed")
+            return
         _update_scan_status(db, scan_id, "completed")
         logger.info(f"Scan {scan_id} completed with {count} findings.")
 
     except subprocess.TimeoutExpired:
-        logger.error(f"Scan {scan_id} timed out after {SCAN_TIMEOUT}s")
+        logger.error(f"Scan {scan_id} timed out after {timeout}s")
         _update_scan_status(db, scan_id, "failed")
     except Exception as e:
         logger.error(f"Exception during scan {scan_id}: {str(e)}")

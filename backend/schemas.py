@@ -57,10 +57,12 @@ class ScanBase(BaseModel):
 
 class ScanCreate(ScanBase):
     endpoint_id: int
+    deep: bool = False
 
 class Scan(ScanBase):
     id: int
     endpoint_id: int
+    deep: bool = False
     timestamp: datetime
     findings: List[Finding] = []
 

@@ -72,6 +72,7 @@ export default function OverviewPage() {
             <EmptyState icon={<Server size={20} />} title="No scans yet"
               description="Register an endpoint, then run a scan to collect telemetry and detections." />
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="border-b border-line">
                 <tr>
@@ -99,6 +100,7 @@ export default function OverviewPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </Card>
 

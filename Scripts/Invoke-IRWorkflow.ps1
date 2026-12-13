@@ -16,7 +16,14 @@ param(
 
     [string]$TargetHostsPath = "..\hosts.txt",
 
-    [switch]$LocalOnly
+    [switch]$LocalOnly,
+
+    # Also capture and analyze physical memory (local host only, needs admin and the
+    # tools from Install-DeepScanTools.ps1). See Lib\IR.MemoryForensics.ps1.
+    [switch]$DeepScan,
+
+    # Print whether a deep scan can run on this machine as JSON, then exit.
+    [switch]$CheckDeepScan
 )
 
 Set-StrictMode -Version Latest
@@ -30,6 +37,7 @@ Set-StrictMode -Version Latest
 . "$PSScriptRoot\Lib\IR.Collection.ps1"
 . "$PSScriptRoot\Lib\IR.Detections.ps1"
 . "$PSScriptRoot\Lib\IR.Reporting.ps1"
+. "$PSScriptRoot\Lib\IR.MemoryForensics.ps1"
 
 try {
     Assert-IRPowerShell7
@@ -45,6 +53,11 @@ try {
     exit 1
 }
 
+if ($CheckDeepScan) {
+    Get-IRDeepScanReadiness -Config $config | ConvertTo-Json -Depth 4
+    exit 0
+}
+
 $runTimestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $logsRoot = $config.LogsRoot
 $null = New-Item -ItemType Directory -Path $logsRoot -Force -ErrorAction SilentlyContinue
@@ -56,6 +69,7 @@ Write-IRLog -Logger $logger -Level INFO -Message "IR workflow starting" -Data @{
     RunId      = $runTimestamp
     LocalHost  = $env:COMPUTERNAME
     LocalOnly  = [bool]$LocalOnly
+    DeepScan   = [bool]$DeepScan
     IsAdmin    = (Test-IRIsAdministrator)
 }
 
@@ -94,7 +108,7 @@ foreach ($TargetHost in $TargetHosts) {
 
     if ($isLocal) {
         try {
-            $collection = Get-IRLocalCollection -Config $config -Logger $logger
+            $collection = Get-IRLocalCollection -Config $config
         } catch {
             Write-IRLog -Logger $logger -Level ERROR -Message "Local collection failed" -Data @{ Host = $TargetHost; Error = $_.Exception.Message }
             continue
@@ -106,155 +120,9 @@ foreach ($TargetHost in $TargetHosts) {
         }
 
         try {
-            $scriptBlock = {
-                param($configData)
-
-                # Minimal inline implementation equivalent to Get-IRLocalCollection, to avoid remote file dependencies.
-                $TargetHostName  = $env:COMPUTERNAME
-                $now       = Get-Date
-                $lookback  = $now.AddHours(-[double]$configData.Collection.SecurityLookbackHours)
-                $maxEvents = [int]$configData.Collection.MaxSecurityEvents
-
-                $systemInfo = $null
-                    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-                    $systemInfo = [pscustomobject]@{
-                        CsName = $os.CSName
-                        OsName = $os.Caption
-                        OsVersion = $os.Version
-                        OsBuildNumber = $os.BuildNumber
-                        WindowsInstallDateFromRegistry = $os.InstallDate
-                    }
-
-                $processes = @()
-                try {
-                    $cimProcs = Get-CimInstance Win32_Process
-                    foreach ($p in $cimProcs) {
-                        $path = $p.ExecutablePath
-                        $isSigned = $false
-                        $isMicrosoft = $false
-                        $sigStatus = $null
-
-                        if ($path -and (Test-Path -LiteralPath $path)) {
-                            try {
-                                $sig = Get-AuthenticodeSignature -FilePath $path -ErrorAction Stop
-                                $sigStatus = $sig.Status.ToString()
-                                if ($sig.Status -eq 'Valid') {
-                                    $isSigned = $true
-                                    $subject = $sig.SignerCertificate.Subject
-                                    if ($subject -match 'CN=Microsoft') {
-                                        $isMicrosoft = $true
-                                    }
-                                }
-                            } catch {
-                                $sigStatus = 'UnknownError'
-                            }
-                        }
-
-                        $processes += [pscustomobject]@{
-                            Name             = $p.Name
-                            ProcessId        = $p.ProcessId
-                            ParentProcessId  = $p.ParentProcessId
-                            CommandLine      = $p.CommandLine
-                            ExecutablePath   = $path
-                            IsSigned         = $isSigned
-                            IsMicrosoftSigned= $isMicrosoft
-                            SignatureStatus  = $sigStatus
-                        }
-                    }
-                } catch { }
-
-                $netConns = @()
-                try {
-                    $netConns = Get-NetTCPConnection | Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State, OwningProcess
-                } catch { }
-
-                $secEvents = @()
-                try {
-                    $filter = @{ LogName='Security'; StartTime=$lookback }
-                    $secEvents = Get-WinEvent -FilterHashtable $filter -MaxEvents $maxEvents -ErrorAction Stop |
-                        Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, LogName, Message
-                } catch { }
-
-                $autoruns = @()
-                if ($configData.Collection.CollectAutoruns -and (Test-Path -LiteralPath $configData.Collection.SysinternalsAutorunsPath)) {
-                    try {
-                        $tmp = New-TemporaryFile
-                        & $configData.Collection.SysinternalsAutorunsPath -accepteula -a * -c -o $tmp.FullName | Out-Null
-                        $autoruns = Import-Csv -LiteralPath $tmp.FullName -ErrorAction Stop
-                        Remove-Item -LiteralPath $tmp.FullName -ErrorAction SilentlyContinue
-                    } catch { }
-                }
-
-                $runKeys = @()
-                $runPaths = @(
-                    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-                    'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-                    'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-                    'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
-                )
-                foreach ($rk in $runPaths) {
-                    if (Test-Path -LiteralPath $rk) {
-                        try {
-                            $props = Get-ItemProperty -LiteralPath $rk
-                            foreach ($name in $props.PSObject.Properties.Name) {
-                                if ($name -in @('PSPath','PSParentPath','PSChildName','PSDrive','PSProvider')) { continue }
-                                $runKeys += [pscustomobject]@{
-                                    Hive    = $rk
-                                    Name    = $name
-                                    Command = $props.$name
-                                }
-                            }
-                        } catch { }
-                    }
-                }
-
-                $services = @()
-                try {
-                    $svcCim = Get-CimInstance Win32_Service
-                    foreach ($s in $svcCim) {
-                        $services += [pscustomobject]@{
-                            Name       = $s.Name
-                            DisplayName= $s.DisplayName
-                            State      = $s.State
-                            StartMode  = $s.StartMode
-                            PathName   = $s.PathName
-                        }
-                    }
-                } catch { }
-
-                $tasks = @()
-                try {
-                    $rawTasks = Get-ScheduledTask -ErrorAction Stop
-                    foreach ($t in $rawTasks) {
-                        $info = $null
-                        try {
-                            $info = Get-ScheduledTaskInfo -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction SilentlyContinue
-                        } catch { }
-                        $actions = ($t.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -join '; '
-                        $tasks += [pscustomobject]@{
-                            TaskName   = $t.TaskName
-                            TaskPath   = $t.TaskPath
-                            State      = $t.State
-                            Actions    = $actions
-                            LastRunTime= $info.LastRunTime
-                            NextRunTime= $info.NextRunTime
-                        }
-                    }
-                } catch { }
-
-                return [pscustomobject]@{
-                    HostName          = $TargetHostName
-                    CollectedAt       = $now
-                    SystemInfo        = $systemInfo
-                    Processes         = $processes
-                    NetworkConnections= $netConns
-                    SecurityEvents    = $secEvents
-                    Autoruns          = $autoruns
-                    RegistryRunKeys   = $runKeys
-                    Services          = $services
-                    ScheduledTasks    = $tasks
-                }
-            }
+            # Ship the same collection code used locally, so both paths collect identical data.
+            $collectionSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Lib\IR.Collection.ps1') -Raw
+            $scriptBlock = [scriptblock]::Create($collectionSource + "`nGet-IRLocalCollection -Config `$args[0]")
 
             $configForRemote = $config | ConvertTo-Json -Depth 6
             $configObjRemote = $configForRemote | ConvertFrom-Json
@@ -287,6 +155,14 @@ foreach ($TargetHost in $TargetHosts) {
 
     if (-not $collection) {
         continue
+    }
+
+    # Surface problems the collector hit (it runs remotely too, so it can't log directly)
+    foreach ($note in @($collection.CollectionNotes)) {
+        if (-not $note) { continue }
+        $noteData = @{ Host = $collection.HostName }
+        if ($note.Data) { $noteData.Details = $note.Data }
+        Write-IRLog -Logger $logger -Level $note.Level -Message $note.Message -Data $noteData
     }
 
     # Capture metadata for reporting
@@ -325,10 +201,13 @@ foreach ($TargetHost in $TargetHosts) {
     try { $collection.RegistryRunKeys   | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'registry_run_keys.json') -Encoding UTF8 } catch { }
     try { $collection.Services          | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'services.json') -Encoding UTF8 } catch { }
     try { $collection.ScheduledTasks    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'scheduled_tasks.json') -Encoding UTF8 } catch { }
+    try { $collection.KernelDrivers     | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'kernel_drivers.json') -Encoding UTF8 } catch { }
+    try { $collection.KernelSecurity    | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'kernel_security.json') -Encoding UTF8 } catch { }
+    try { $collection.KernelEvents      | ConvertTo-Json -Depth 4 | Out-File (Join-Path $TargetHostOutDir 'kernel_events.json') -Encoding UTF8 } catch { }
 
     if ($collection.Autoruns) {
         try {
-            $collection.Autoruns | Export-Csv -LiteralPath (Join-Path $TargetHostOutDir 'autoruns.csv') -NoTypeInformation -Encoding UTF8
+            $collection.Autoruns | Export-Csv -LiteralPath (Join-Path $TargetHostOutDir 'autoruns.csv') -Encoding UTF8
         } catch { }
     }
 
@@ -338,6 +217,53 @@ foreach ($TargetHost in $TargetHosts) {
         foreach ($f in $TargetHostFindings) { $allFindings.Add($f) }
     } catch {
         Write-IRLog -Logger $logger -Level ERROR -Message "Detection phase failed" -Data @{ Host = $TargetHost; Error = $_.Exception.Message }
+    }
+
+    if ($DeepScan) {
+        if (-not $isLocal) {
+            Write-IRLog -Logger $logger -Level ERROR -Message "Deep scan failed: memory capture only runs on the machine EIRA runs on" -Data @{ Host = $TargetHost }
+            continue
+        }
+        $readiness = Get-IRDeepScanReadiness -Config $config
+        if (-not $readiness.Ready) {
+            Write-IRLog -Logger $logger -Level ERROR -Message "Deep scan failed: not ready" -Data @{ Host = $TargetHost; Problems = $readiness.Problems }
+            continue
+        }
+
+        $settings = Get-IRDeepScanSettings $config
+        $image = $null
+        try {
+            Write-IRLog -Logger $logger -Level INFO -Message "Deep scan: capturing physical memory" -Data @{ Host = $TargetHost; RamGB = $readiness.RamGB; ImageDirectory = $settings.ImageDirectory }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $image = Invoke-IRMemoryCapture -Config $config -RunId $runTimestamp
+            Write-IRLog -Logger $logger -Level INFO -Message "Deep scan: memory captured" -Data @{ Host = $TargetHost; Seconds = [int]$clock.Elapsed.TotalSeconds; SizeGB = [math]::Round((Get-Item -LiteralPath $image).Length / 1GB, 1) }
+
+            $volOut = Join-Path $TargetHostOutDir 'memory'
+            $analysis = Invoke-IRMemoryAnalysis -Config $config -ImagePath $image -OutputDirectory $volOut -OnProgress {
+                param($line) Write-IRLog -Logger $logger -Level INFO -Message "Deep scan: $line" -Data @{ Host = $TargetHost }
+            }
+            $memoryFindings = @(Get-IRMemoryDetections -Analysis $analysis -HostName $collection.HostName)
+            foreach ($f in $memoryFindings) { $allFindings.Add($f) }
+
+            if ($analysis.Errors.Count -gt 0) {
+                Write-IRLog -Logger $logger -Level ERROR -Message "Deep scan failed: some memory checks didn't run" -Data @{ Host = $TargetHost; Errors = $analysis.Errors }
+            }
+            if (-not $analysis.Results.Contains('windows.info')) {
+                Write-IRLog -Logger $logger -Level ERROR -Message "Deep scan failed: Volatility could not read the memory image" -Data @{ Host = $TargetHost }
+            }
+            Write-IRLog -Logger $logger -Level INFO -Message "Deep scan: analysis finished" -Data @{ Host = $TargetHost; FindingCount = $memoryFindings.Count; Seconds = [int]$clock.Elapsed.TotalSeconds }
+        } catch {
+            Write-IRLog -Logger $logger -Level ERROR -Message "Deep scan failed" -Data @{ Host = $TargetHost; Error = $_.Exception.Message }
+        } finally {
+            if ($image -and (Test-Path -LiteralPath $image)) {
+                if ($settings.KeepMemoryImage) {
+                    Write-IRLog -Logger $logger -Level WARN -Message "Deep scan: memory image kept. It contains everything that was in RAM, including credentials; delete it when done" -Data @{ Path = $image }
+                } else {
+                    Remove-Item -LiteralPath $image -Force -ErrorAction SilentlyContinue
+                    Write-IRLog -Logger $logger -Level INFO -Message "Deep scan: memory image deleted" -Data @{ Host = $TargetHost }
+                }
+            }
+        }
     }
 }
 
