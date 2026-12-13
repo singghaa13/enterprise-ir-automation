@@ -1,44 +1,47 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cyberblue: #00E5FF;
-  --color-cyberblue-dim: #00daf3;
-  --color-background-hud: #0b0f11;
-  --color-surface-base: #101416;
-  --color-surface-low: #181c1e;
-  --color-surface-dark: #1c2022;
-  --color-surface-high: #272b2d;
-  --color-surface-light: #313538;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Neutral surfaces, darkest to lightest */
+  --color-canvas: #0b0c0e;
+  --color-panel: #121316;
+  --color-raised: #181a1e;
+  --color-line: #23262b;
+  --color-line-strong: #30343a;
+
+  /* Text */
+  --color-fg: #e7e8ea;
+  --color-fg-muted: #9a9fa8;
+  --color-fg-subtle: #6b7079;
+
+  /* One accent, used for primary actions and focus only */
+  --color-accent: #4f9cf9;
+  --color-accent-hover: #6aabfa;
+
+  /* Status */
+  --color-ok: #4ade80;
+  --color-warn: #fbbf24;
+  --color-danger: #f87171;
+  --color-orange: #fb923c;
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
-  background-color: var(--color-background-hud);
-  color: #e0e3e5;
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font-feature-settings: "cv11", "ss01";
 }
 
-/* Force 0px border radiuses as per the Kinetic Monolith North Star */
-* {
-  border-radius: 0px !important;
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
-/* Cyber Attack Vector Animations */
-@keyframes cyber-attack-path {
-  0% {
-    stroke-dashoffset: 150;
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: -150;
-    opacity: 0;
-  }
-}
-
-.animate-cyber-attack {
-  animation: cyber-attack-path 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

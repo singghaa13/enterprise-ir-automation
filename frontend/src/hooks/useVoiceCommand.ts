@@ -1,114 +1,164 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 
-// Using Any for TypeScript errors since SpeechRecognition might not be fully typed in the standard library
-const SpeechRecognition = typeof window !== 'undefined' && ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+// SpeechRecognition is not in the standard TS DOM lib, so the parts used here are declared.
+interface RecognitionResultEvent {
+  resultIndex: number;
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+}
+interface Recognition {
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: RecognitionResultEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type RecognitionCtor = new () => Recognition;
+
+const getSpeechRecognition = (): RecognitionCtor | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
+  return w.SpeechRecognition || w.webkitSpeechRecognition;
+};
+
+const noopSubscribe = () => () => {};
+
+// Common ways speech recognition hears "EIRA".
+const WAKE_WORDS = ['eira', 'ira', 'era', 'aira', 'ayra', 'iyra'];
+
+// Ignore further matches for this long after a command fires.
+const COMMAND_COOLDOWN_MS = 5000;
 
 interface UseVoiceCommandProps {
   onCommand: (command: string) => void;
   targetCommand: string; // e.g. "eira scan the system"
 }
 
+const normalize = (text: string) =>
+  text.toLowerCase().replace(/[.,\/#!$?%\^&\*;:{}=\-_`~()"']/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Builds a matcher that requires the wake word directly before the command phrase,
+// so a sentence like "don't scan the system yet" does not trigger it.
+function buildMatcher(targetCommand: string): RegExp {
+  const words = normalize(targetCommand).split(' ');
+  const phrase = WAKE_WORDS.includes(words[0]) ? words.slice(1) : words;
+  const wake = WAKE_WORDS.join('|');
+  return new RegExp(`(^|\\s)(${wake})\\s+${phrase.join('\\s+')}(\\s|$)`);
+}
+
 export function useVoiceCommand({ onCommand, targetCommand }: UseVoiceCommandProps) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [isSupported, setIsSupported] = useState(false);
-  
-  const recognitionRef = useRef<any>(null);
+  // false during server render, real value on the client
+  const isSupported = useSyncExternalStore(noopSubscribe, () => !!getSpeechRecognition(), () => false);
+
+  const recognitionRef = useRef<Recognition | null>(null);
+  // Refs let the recognizer's handlers read current values without recreating it.
+  const listeningRef = useRef(false);
+  const onCommandRef = useRef(onCommand);
+  const matcherRef = useRef(buildMatcher(targetCommand));
+  const targetRef = useRef(targetCommand);
+  const lastFiredRef = useRef(0);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && SpeechRecognition) {
-      setIsSupported(true);
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = true;
-      recognitionRef.current.interimResults = true;
-      
-      recognitionRef.current.onresult = (event: any) => {
-        let currentTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          currentTranscript += event.results[i][0].transcript;
-        }
-        
-        // Strip punctuation
-        const cleanTranscript = currentTranscript.toLowerCase().replace(/[.,\/#!$?%\^&\*;:{}=\-_`~()]/g,"").trim();
-        setTranscript(cleanTranscript);
-        
-        // Handle common variations of "EIRA" as herd by speech recognition
-        const isMatch = cleanTranscript.includes(targetCommand.toLowerCase()) || 
-                        cleanTranscript.includes("ira scan the system") || 
-                        cleanTranscript.includes("era scan the system") ||
-                        cleanTranscript.includes("scan the system");
-                        
-        if (isMatch) {
-          onCommand(targetCommand);
-          
-          // EIRA Voice Reply via Text-to-Speech
-          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-            const utterance = new SpeechSynthesisUtterance("Affirmative. Global scan protocol initiated across all nodes.");
-            
-            // Try to find a synthetic/robotic or female voice
-            const voices = window.speechSynthesis.getVoices();
-            const preferredVoice = voices.find(v => v.name.includes("Google UK English Female") || v.name.includes("Zira"));
-            if (preferredVoice) {
-                utterance.voice = preferredVoice;
-            }
-            
-            utterance.pitch = 0.9;
-            utterance.rate = 1.0;
-            window.speechSynthesis.speak(utterance);
-          }
-          
-          // Optional: clear transcript to avoid repeated triggers in the same continuous session
-          setTranscript('');
-        }
-      };
+    onCommandRef.current = onCommand;
+  }, [onCommand]);
 
-      recognitionRef.current.onerror = (event: any) => {
-        if (event.error !== 'aborted') {
-          console.error("Speech recognition error:", event.error);
-        }
-        if (event.error === 'not-allowed') {
-          setIsListening(false);
-        }
-      };
+  useEffect(() => {
+    targetRef.current = targetCommand;
+    matcherRef.current = buildMatcher(targetCommand);
+  }, [targetCommand]);
 
-      recognitionRef.current.onend = () => {
-        // Automatically restart if it was intentionally listening but stopped (e.g., silence pause)
-        if (isListening && recognitionRef.current) {
-            try {
-                recognitionRef.current.start();
-            } catch (e) {
-                // Ignore if it's already started
-            }
+  // Create the recognizer once for the component's lifetime.
+  useEffect(() => {
+    const SpeechRecognition = getSpeechRecognition();
+    if (!SpeechRecognition) return;
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognitionRef.current = recognition;
+
+    recognition.onresult = (event) => {
+      let display = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = normalize(result[0].transcript);
+        display += (display ? ' ' : '') + text;
+
+        // Only act on final results: interim results repeat the same utterance
+        // several times and would fire the command more than once.
+        if (!result.isFinal || !matcherRef.current.test(text)) continue;
+
+        const now = Date.now();
+        if (now - lastFiredRef.current < COMMAND_COOLDOWN_MS) continue;
+        lastFiredRef.current = now;
+
+        onCommandRef.current(targetRef.current);
+        speakReply("Affirmative. Global scan protocol initiated across all nodes.");
+        display = '';
+      }
+      setTranscript(display);
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error !== 'aborted' && event.error !== 'no-speech') {
+        console.error("Speech recognition error:", event.error);
+      }
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
+        listeningRef.current = false;
+        setIsListening(false);
+      }
+    };
+
+    recognition.onend = () => {
+      // The browser ends recognition after silence; restart while the user still wants it on.
+      if (listeningRef.current) {
+        try {
+          recognition.start();
+        } catch {
+          // Already started.
         }
-      };
-      
-      return () => {
-        if (recognitionRef.current) {
-          try {
-            recognitionRef.current.stop();
-          } catch (e) {}
-        }
-      };
-    }
-  }, [onCommand, targetCommand, isListening]);
+      } else {
+        setTranscript('');
+      }
+    };
+
+    return () => {
+      listeningRef.current = false;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.abort();
+      } catch {}
+      recognitionRef.current = null;
+    };
+  }, []);
 
   const toggleListening = useCallback(() => {
-    if (!isSupported || !recognitionRef.current) return;
-    
-    if (isListening) {
-      recognitionRef.current.stop();
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+
+    if (listeningRef.current) {
+      listeningRef.current = false;
       setIsListening(false);
+      recognition.stop();
     } else {
       try {
-        recognitionRef.current.start();
+        listeningRef.current = true;
+        recognition.start();
         setIsListening(true);
       } catch (e) {
+        listeningRef.current = false;
         console.error("Could not start recognition", e);
       }
     }
-  }, [isListening, isSupported]);
+  }, []);
 
   return {
     isListening,
@@ -116,4 +166,15 @@ export function useVoiceCommand({ onCommand, targetCommand }: UseVoiceCommandPro
     transcript,
     toggleListening,
   };
+}
+
+function speakReply(text: string) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+  const preferredVoice = voices.find(v => v.name.includes("Google UK English Female") || v.name.includes("Zira"));
+  if (preferredVoice) utterance.voice = preferredVoice;
+  utterance.pitch = 0.9;
+  utterance.rate = 1.0;
+  window.speechSynthesis.speak(utterance);
 }

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 import models, schemas, auth
 from database import get_db
-from execution.runner import run_ir_workflow
+from execution.runner import run_ir_workflow, check_deep_scan, is_local_host
 
 router = APIRouter(
     prefix="/scans",
@@ -16,13 +16,29 @@ def trigger_scan(scan_in: schemas.ScanCreate, background_tasks: BackgroundTasks,
     if not endpoint:
         raise HTTPException(status_code=404, detail="Endpoint not found")
     
-    scan = models.Scan(endpoint_id=endpoint.id, status="running")
+    if scan_in.deep:
+        # Refuse up front rather than run a long scan that can't do what was asked
+        if not is_local_host(endpoint.hostname):
+            raise HTTPException(status_code=400, detail="Deep scans capture memory on the machine running EIRA, so they only work for this computer.")
+        readiness = check_deep_scan()
+        if not readiness.get("Ready"):
+            raise HTTPException(status_code=409, detail="Deep scan not ready: " + " ".join(readiness.get("Problems") or []))
+        running = db.query(models.Scan).filter(models.Scan.deep == True, models.Scan.status == "running").first()  # noqa: E712
+        if running:
+            raise HTTPException(status_code=409, detail=f"Deep scan {running.id} is still running; only one can run at a time.")
+
+    scan = models.Scan(endpoint_id=endpoint.id, status="running", deep=scan_in.deep)
     db.add(scan)
     db.commit()
     db.refresh(scan)
     
-    background_tasks.add_task(run_ir_workflow, scan.id, endpoint.hostname)
+    background_tasks.add_task(run_ir_workflow, scan.id, endpoint.hostname, scan_in.deep)
     return scan
+
+@router.get("/deep/readiness")
+def deep_scan_readiness():
+    """Whether a deep (memory forensics) scan can run, and what's missing if not."""
+    return check_deep_scan()
 
 @router.post("/global", response_model=List[schemas.Scan])
 def trigger_global_scan(background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
