@@ -4,3 +4,14 @@ Logs/
 Reports/
 Screenshots/
 *.txt
+!backend/requirements.txt
+!hosts.txt
+__pycache__/
+*.pyc
+# Local SQLite database: it holds account hashes and WinRM credentials
+backend/eira.db
+*.db
+# Per-scan files written by the backend
+scan_*_output.log
+hosts_*.txt
+config_scan_*.json

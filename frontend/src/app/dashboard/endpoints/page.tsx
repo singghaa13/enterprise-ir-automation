@@ -5,7 +5,7 @@ import { useEiraData } from '@/hooks/useEiraData';
 import { useToast } from '@/components/toast';
 import { ScanAllButton } from '@/components/ScanAllButton';
 import { Button, Card, EmptyState, Field, PageHeader, Skeleton, StatusBadge, inputClass, th, td } from '@/components/ui';
-import { API_URL, DeepScanReadiness, Endpoint, Scan, api, fetchDeepScanReadiness, notifyScansChanged, parseTimestamp, timeAgo, formatTimestamp } from '@/lib/api';
+import { DeepScanReadiness, Endpoint, Scan, api, fetchDeepScanReadiness, notifyScansChanged, parseTimestamp, timeAgo, formatTimestamp, openScanLog } from '@/lib/api';
 
 const EMPTY_FORM = { hostname: '', ip_address: '', username: '', password: '' };
 
@@ -166,10 +166,10 @@ export default function EndpointsPage() {
                         <td className={`${td} text-right`}>
                           <div className="inline-flex items-center gap-1">
                             {last && (
-                              <a href={`${API_URL}/scans/${last.id}/log`} target="_blank" rel="noopener noreferrer"
+                              <button type="button" onClick={() => openScanLog(last.id, token).catch(err => console.error(err))}
                                 className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-xs text-fg-muted hover:text-fg hover:bg-raised">
                                 <FileText size={13} /> Log
-                              </a>
+                              </button>
                             )}
                             <Button size="sm" icon={<Play size={12} />} loading={busyId === ep.id} disabled={running}
                               onClick={() => scanOne(ep)}>

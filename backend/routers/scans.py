@@ -7,7 +7,9 @@ from execution.runner import run_ir_workflow, check_deep_scan, is_local_host
 
 router = APIRouter(
     prefix="/scans",
-    tags=["scans"]
+    tags=["scans"],
+    # Scans run PowerShell against hosts with stored credentials: signed-in users only.
+    dependencies=[Depends(auth.get_current_user)],
 )
 
 @router.post("/", response_model=schemas.Scan)
@@ -46,6 +48,12 @@ def trigger_global_scan(background_tasks: BackgroundTasks, db: Session = Depends
     scans = []
     
     for endpoint in endpoints:
+        # Don't start a second scan on a host that is still being scanned.
+        busy = db.query(models.Scan).filter(
+            models.Scan.endpoint_id == endpoint.id, models.Scan.status.in_(["pending", "running"])
+        ).first()
+        if busy:
+            continue
         scan = models.Scan(endpoint_id=endpoint.id, status="running")
         db.add(scan)
         db.commit()
@@ -57,7 +65,8 @@ def trigger_global_scan(background_tasks: BackgroundTasks, db: Session = Depends
 
 @router.get("/", response_model=List[schemas.Scan])
 def list_scans(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    scans = db.query(models.Scan).offset(skip).limit(limit).all()
+    # Newest first, so the limit drops the oldest scans rather than the latest ones.
+    scans = db.query(models.Scan).order_by(models.Scan.id.desc()).offset(skip).limit(limit).all()
     return scans
 
 @router.get("/{scan_id}", response_model=schemas.Scan)
@@ -88,7 +97,8 @@ def get_scan_log(scan_id: int, db: Session = Depends(get_db)):
     if not os.path.exists(log_path):
         raise HTTPException(status_code=404, detail="Log file for this scan does not exist or has been deleted.")
         
-    with open(log_path, "r") as f:
+    # PowerShell output isn't always valid UTF-8; don't fail the request over one bad byte.
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
         content = f.read()
         
     return PlainTextResponse(content)

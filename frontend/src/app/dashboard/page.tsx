@@ -5,7 +5,7 @@ import { ArrowRight, ShieldCheck, Server, FileText } from 'lucide-react';
 import { useEiraData } from '@/hooks/useEiraData';
 import { Card, PageHeader, StatusBadge, EmptyState, Skeleton, SEVERITY_STYLES, th, td } from '@/components/ui';
 import { ScanAllButton } from '@/components/ScanAllButton';
-import { API_URL, SEVERITY_ORDER, parseTimestamp, timeAgo, formatTimestamp } from '@/lib/api';
+import { API_URL, SEVERITY_ORDER, parseTimestamp, timeAgo, formatTimestamp, openScanLog } from '@/lib/api';
 
 export default function OverviewPage() {
   const { token, endpoints, scans, loading, error } = useEiraData();
@@ -91,10 +91,10 @@ export default function OverviewPage() {
                     <td className={`${td} tabular-nums text-fg-muted`}>{s.findings?.length ?? 0}</td>
                     <td className={`${td} text-fg-muted`} title={formatTimestamp(s.timestamp)}>{timeAgo(s.timestamp)}</td>
                     <td className={`${td} text-right`}>
-                      <a href={`${API_URL}/scans/${s.id}/log`} target="_blank" rel="noopener noreferrer"
+                      <button type="button" onClick={() => openScanLog(s.id, token).catch(err => console.error(err))}
                         className="inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg">
                         <FileText size={12} /> Log
-                      </a>
+                      </button>
                     </td>
                   </tr>
                 ))}

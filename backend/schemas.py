@@ -1,6 +1,13 @@
-from pydantic import BaseModel, EmailStr
+import ipaddress
+import re
+
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import List, Optional, Any
 from datetime import datetime
+
+# A DNS name, NetBIOS name or IP address. The hostname is written into a hosts file and
+# handed to PowerShell, so anything else (spaces, new lines, '#', leading '-') is refused.
+_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9_](?:[A-Za-z0-9_.\-]{0,252}[A-Za-z0-9_])?$")
 
 # Users
 class UserBase(BaseModel):
@@ -25,6 +32,32 @@ class EndpointBase(BaseModel):
 
 class EndpointCreate(EndpointBase):
     password: Optional[str] = None
+
+    @field_validator("hostname")
+    @classmethod
+    def _check_hostname(cls, v: str) -> str:
+        v = v.strip()
+        if _HOSTNAME_RE.match(v):
+            return v
+        try:
+            return str(ipaddress.ip_address(v))
+        except ValueError:
+            raise ValueError("Enter a hostname such as WS-001.corp.local or an IP address.")
+
+    @field_validator("ip_address")
+    @classmethod
+    def _check_ip(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        try:
+            return str(ipaddress.ip_address(v.strip()))
+        except ValueError:
+            raise ValueError("Enter a valid IPv4 or IPv6 address.")
+
+    @field_validator("username", "password")
+    @classmethod
+    def _blank_to_none(cls, v: Optional[str]) -> Optional[str]:
+        return v if v else None
 
 class Endpoint(EndpointBase):
     id: int
