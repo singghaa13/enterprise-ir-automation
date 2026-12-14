@@ -1,7 +1,7 @@
 "use client";
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { LayoutDashboard, Server, ShieldAlert, Mic, MicOff, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useVoiceCommand } from '@/hooks/useVoiceCommand';
@@ -15,6 +15,16 @@ const NAV = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { token, ready } = useAuth();
+  const router = useRouter();
+
+  // The dashboard needs a signed-in user; send everyone else to the sign-in page.
+  useEffect(() => {
+    if (ready && !token) router.replace('/');
+  }, [ready, token, router]);
+
+  if (!ready || !token) return null;
+
   return (
     <ToastProvider>
       <Shell>{children}</Shell>

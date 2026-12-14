@@ -20,7 +20,10 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql://eira:eira_password@db:5432/eira_db
-      - SECRET_KEY=b3de0d0ff48002cf75ceb396e9527f37cc45c8cdaf8c3bc29c1b9b942feab538
+      # Signs sign-in tokens. Set it in your shell or a .env file (openssl rand -hex 32);
+      # if it's empty, the backend picks a random key and sign-ins end on restart.
+      - SECRET_KEY=${SECRET_KEY:-}
+      - CORS_ORIGINS=http://localhost:3000
     depends_on:
       - db
     # In production, we typically don't mount volumes for code, but good for MVP iteration

@@ -14,6 +14,20 @@ EIRA utilizes a modern 3-tier architecture:
 3. **Frontend (Dashboard UI) - Next.js & React (Tailwind CSS)**
    - Exposes SOC tools via beautiful UI interfaces: Endpoints Management, Scan Triggering, and MITRE finding visualization.
 
+## Signing in
+
+The API and dashboard need a signed-in user. The first time you open the dashboard it asks you to create the first account; after that, only a signed-in user can add more accounts.
+
+Set `SECRET_KEY` before `docker-compose up` (for example `export SECRET_KEY=$(openssl rand -hex 32)`). Without it the backend picks a random key on each start, so everyone has to sign in again after a restart. If the dashboard isn't served from `http://localhost:3000`, set `CORS_ORIGINS` to its address.
+
+## Backend tests
+
+```bash
+cd backend
+pip install -r requirements.txt pytest httpx
+python -m pytest tests
+```
+
 ## Rapid Deployment (Docker)
 
 To run the whole system easily:

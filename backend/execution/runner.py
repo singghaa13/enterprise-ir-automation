@@ -40,7 +40,12 @@ COLLECTION_FAILURE_MARKERS = (
 
 
 def is_local_host(hostname: str) -> bool:
-    return hostname.lower() in ["localhost", "127.0.0.1", os.environ.get("COMPUTERNAME", "").lower()]
+    # Keep in step with $isLocal in Scripts/Invoke-IRWorkflow.ps1
+    names = {"localhost", "127.0.0.1", "::1", "."}
+    computer = os.environ.get("COMPUTERNAME", "").lower()
+    if computer:
+        names.add(computer)
+    return hostname.strip().lower() in names
 
 
 def check_deep_scan() -> dict:

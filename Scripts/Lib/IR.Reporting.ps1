@@ -113,7 +113,9 @@ function Write-IRReports {
                         Severity = $f.Severity
                     }
                 }
-                'PrivilegeEscalation' {
+                # The detections report these as AccountManipulation and PrivilegedLogon;
+                # 'PrivilegeEscalation' is kept for reports from older versions.
+                { $_ -in 'AccountManipulation', 'PrivilegedLogon', 'PrivilegeEscalation' } {
                     $legacy.SecurityEvents += [pscustomobject]@{
                         Title    = $f.Title
                         Severity = $f.Severity

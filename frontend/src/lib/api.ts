@@ -41,6 +41,9 @@ export interface DeepScanReadiness {
   LocalHostNames?: string[];
 }
 
+// Fired when the API rejects the sign-in token, so the app can send the user to sign in.
+export const UNAUTHORIZED = 'eira:unauthorized';
+
 export async function api<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
@@ -50,6 +53,7 @@ export async function api<T>(path: string, token: string | null, init: RequestIn
       ...init.headers,
     },
   });
+  if (res.status === 401 && token) window.dispatchEvent(new Event(UNAUTHORIZED));
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {
@@ -65,6 +69,41 @@ export const fetchEndpoints = (token: string | null) => api<Endpoint[]>('/endpoi
 export const fetchScans = (token: string | null) => api<Scan[]>('/scans/?limit=1000', token);
 export const fetchDeepScanReadiness = (token: string | null) => api<DeepScanReadiness>('/scans/deep/readiness', token);
 export const startGlobalScan = (token: string | null) => api<Scan[]>('/scans/global', token, { method: 'POST' });
+
+/** Opens a scan's log in a new tab. A plain link can't send the sign-in token, so fetch it first. */
+export async function openScanLog(scanId: number, token: string | null) {
+  // Open the tab now, while the click still counts as a user action, or pop-up blockers stop it.
+  const tab = window.open('', '_blank');
+  try {
+    const res = await fetch(`${API_URL}/scans/${scanId}/log`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (res.status === 401 && token) window.dispatchEvent(new Event(UNAUTHORIZED));
+    const text = res.ok ? await res.text() : `Couldn't load the log (${res.status} ${res.statusText}).`;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    if (tab) tab.location.href = url;
+    else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
+
+/** Signs in with email and password; returns the access token. */
+export async function signIn(email: string, password: string): Promise<string> {
+  const res = await fetch(`${API_URL}/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username: email, password }),
+  });
+  if (!res.ok) throw new Error(res.status === 401 ? 'Wrong email or password.' : `${res.status} ${res.statusText}`);
+  return (await res.json()).access_token;
+}
+
+export const fetchSetupStatus = () => api<{ needs_first_user: boolean }>('/setup-status', null);
+export const registerUser = (email: string, password: string, token: string | null = null) =>
+  api<{ id: number; email: string }>('/register', token, { method: 'POST', body: JSON.stringify({ email, password }) });
 
 // Fired after anything that creates scans, so every open view can refresh.
 export const SCANS_CHANGED = 'eira:scans-changed';

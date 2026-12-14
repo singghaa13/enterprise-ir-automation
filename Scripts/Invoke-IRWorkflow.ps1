@@ -14,7 +14,8 @@
 param(
     [string]$ConfigPath,
 
-    [string]$TargetHostsPath = "..\hosts.txt",
+    # Relative paths are resolved from the project root, where hosts.txt lives.
+    [string]$TargetHostsPath = "hosts.txt",
 
     [switch]$LocalOnly,
 
@@ -102,7 +103,8 @@ $TargetHostMetadata = @{}
 foreach ($TargetHost in $TargetHosts) {
     Write-IRLog -Logger $logger -Level INFO -Message "Processing host" -Data @{ Host = $TargetHost }
 
-    $isLocal = ($TargetHost -eq $env:COMPUTERNAME -or $TargetHost -eq 'localhost' -or $LocalOnly)
+    # Same names the backend treats as this machine (execution/runner.py is_local_host)
+    $isLocal = ($LocalOnly -or $TargetHost -in @($env:COMPUTERNAME, 'localhost', '127.0.0.1', '::1', '.'))
 
     $collection = $null
 
